@@ -1,3 +1,9 @@
+amx-processmonitor (0.1.0) unstable; urgency=medium
+
+  * [ProcessMonitor] implementation of the processmonitor
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 23 Oct 2023 13:49:29 +0000
+
 amx-processmonitor (0.0.0) unstable; urgency=medium
 
   * Initial release

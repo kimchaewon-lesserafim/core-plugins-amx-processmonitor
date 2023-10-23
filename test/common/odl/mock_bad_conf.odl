@@ -1,0 +1,62 @@
+object ProcessMonitor {
+    %persistent uint32 CycleDuration {
+        on action write call pm_write_cycle_duration;
+        default 5;
+    }
+    object Test[] {
+            on event "dm:instance-added" call pm_test_added;
+            on event "dm:object-changed" call pm_test_changed;
+            on action del-inst call pm_delete_test;
+            on action destroy call pm_cleanup_test;
+            %persistent %read-only string Name;
+            %read-only string Health;
+            %persistent string Type {
+                on action validate call check_enum ["Plugin", "Process", "Custom"];
+                default "Plugin";
+            }
+            %persistent string Subject = "";
+            %persistent int32 MaxFailNum = -1;
+            %persistent int32 MaxFailDuration = -1;
+            %persistent string FailAction = "REBOOT";
+            %read-only datetime LastCheck;
+            %read-only datetime LastSuccess;
+            %read-only datetime FailedSince;
+            %read-only datetime SuccessfulSince;
+            %read-only uint32 NumFailed = 0;
+            %persistent %read-only datetime LastFailAction;
+            %persistent %read-only uint32 NumFailActions = 0;
+            void reset();
+            %persistent uint32 TestInterval = 0;
+            %persistent uint32 TestIntervalMultiplier
+            {
+                on action validate call check_minimum 1;
+                default 1;
+            }
+            %read-only uint32 CurrentTestInterval;
+            %persistent int32 TestResetInterval = 3600;
+    }
+}
+
+%populate {
+    object ProcessMonitor.Test {
+        instance add(1, "") {
+            parameter 'Name' = "voipapp";
+            parameter 'Type' = "Plugin";
+            parameter 'Subject' = "VoiceService";
+            parameter 'MaxFailNum' = 2;
+            parameter 'MaxFailDuration' = -1;
+            parameter 'FailAction' = "NO_ACTION";
+            parameter 'TestInterval' = 3;
+            parameter 'TestResetInterval' = 3000;
+        }
+        instance add(2, "") {
+            parameter 'Name' = "wrong";
+            parameter 'Type' = "Plugin";
+            parameter 'MaxFailNum' = -1;
+            parameter 'MaxFailDuration' = -1;
+            parameter 'FailAction' = "REBOOT";
+            parameter 'TestInterval' = 3;
+            parameter 'TestResetInterval' = 3000;
+        }
+    }
+}

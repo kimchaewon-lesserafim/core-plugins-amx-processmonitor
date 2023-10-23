@@ -1,6 +1,5 @@
-my-new-component (0.0.0) unstable; urgency=medium
+amx-processmonitor (0.0.0) unstable; urgency=medium
 
   * Initial release
 
- -- SoftAtHome <support.opensource@softathome.com>  Sat, 19 Oct 2019 16:29:17 +0100
- 
+ -- SoftAtHome <support.opensource@softathome.com>  Tue Apr 27 14:25:12 2021 +0200

@@ -1,0 +1,13 @@
+%config {
+    %global populate-behavior = {
+        duplicate-instance = "update"
+    };
+    %global odl = {
+        dm-defaults = "../common/odl/mock_defaults.odl",
+        dm-load = true,
+        dm-save = true,
+        load-dm-events = true,
+        dm-save-on-changed = true,
+        dm-save-delay = 500
+    };
+}

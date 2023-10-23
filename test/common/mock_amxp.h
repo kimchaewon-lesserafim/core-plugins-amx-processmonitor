@@ -1,6 +1,8 @@
 /****************************************************************************
 **
-** Copyright (c) 2020 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2021 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or
 ** without modification, are permitted provided that the following
@@ -58,27 +60,29 @@
 **
 ****************************************************************************/
 
-#include "phonebook.h"
-#include "dm_phonebook.h"
+#ifndef __MOCK_AMXP_H__
+#define __MOCK_AMXP_H__
 
-static amxd_dm_t* phonebook_dm = NULL;
+#include <amxc/amxc.h>
+#include <amxp/amxp.h>
+#include <amxp/amxp_timer.h>
 
-amxd_dm_t* phonebook_get_dm(void) {
-    return phonebook_dm;
-}
+// wrapped function
+int __wrap_amxp_timer_new(amxp_timer_t** timer, amxp_timer_cb_t cb, void* priv);
+void __wrap_amxp_timer_delete(amxp_timer_t** timer);
+int __wrap_amxp_timer_start(amxp_timer_t* timer, unsigned int timeout_msec);
+int __wrap_amxp_timer_stop(amxp_timer_t* timer);
+amxp_timer_state_t __wrap_amxp_timer_get_state(amxp_timer_t* timer);
+unsigned int __wrap_amxp_timer_remaining_time(amxp_timer_t* timer);
 
-int _phonebook_main(int reason,
-                    amxd_dm_t* dm,
-                    UNUSED amxo_parser_t* parser) {
+int __wrap_amxp_subproc_new(amxp_subproc_t** subproc);
+int __wrap_amxp_subproc_delete(amxp_subproc_t** subproc);
+int __wrap_amxp_subproc_start(amxp_subproc_t* const subproc, char* cmd, ...);
+bool __wrap_amxp_subproc_is_running(const amxp_subproc_t* const subproc);
+int __wrap_amxp_subproc_wait(amxp_subproc_t* subproc, int timeout_msec);
+int __wrap_amxp_subproc_kill(const amxp_subproc_t* const subproc, const int sig);
 
-    switch(reason) {
-    case 0:     // START
-        phonebook_dm = dm;
-        break;
-    case 1:     // STOP
-        phonebook_dm = NULL;
-        break;
-    }
+// mock function
+void mock_amxp_trigger_timer(amxp_timer_t* timer);
 
-    return 0;
-}
+#endif // __MOCK_AMXP_H__

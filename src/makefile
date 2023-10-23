@@ -1,8 +1,7 @@
 include ../makefile.inc
 
 # build destination directories
-OUTPUTDIR = ../output/$(MACHINE)
-OBJDIR = $(OUTPUTDIR)/object
+OBJDIR = ../output/$(MACHINE)
 
 # TARGETS
 TARGET_SO = $(OBJDIR)/$(COMPONENT).so
@@ -34,7 +33,10 @@ else
 endif
 
 LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC \
-           -lamxc -lamxp -lamxd -lamxo
+           -lamxb -lamxc -lamxp -lamxd -lamxo -lsahtrace
+
+CFLAGS += -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500
+CFLAGS := $(filter-out -Werror,$(CFLAGS))
 
 # targets
 all: $(TARGET_SO)

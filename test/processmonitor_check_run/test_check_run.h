@@ -1,6 +1,8 @@
 /****************************************************************************
 **
-** Copyright (c) 2020 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2023 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or
 ** without modification, are permitted provided that the following
@@ -58,27 +60,16 @@
 **
 ****************************************************************************/
 
-#if !defined(__PHONEBOOK_H__)
-#define __PHONEBOOK_H__
+#ifndef __TEST__H__
+#define __TEST__H__
 
-#ifdef __cplusplus
-extern "C"
-{
-#endif
+#define UNUSED __attribute__((unused))
 
-#include <stdint.h>
+int test_setup(void** state);
+void test_check_test(UNUSED void** state);
+void test_change_subject_test(UNUSED void** state);
+void test_change_testinterval_pm(UNUSED void** state);
+void test_change_testinterval_test(UNUSED void** state);
+int test_teardown(void** state);
 
-#include <amxc/amxc.h>
-#include <amxc/amxc_macros.h>
-#include <amxp/amxp.h>
-#include <amxd/amxd_dm.h>
-#include <amxd/amxd_object.h>
-#include <amxo/amxo.h>
-
-amxd_dm_t * PRIVATE phonebook_get_dm(void);
-
-#ifdef __cplusplus
-}
-#endif
-
-#endif // __PHONEBOOK_H__
+#endif // __TEST__H__

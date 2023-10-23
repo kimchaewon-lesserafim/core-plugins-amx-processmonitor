@@ -1,0 +1,380 @@
+/****************************************************************************
+**
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2023 SoftAtHome
+**
+** Redistribution and use in source and binary forms, with or without modification,
+** are permitted provided that the following conditions are met:
+**
+** 1. Redistributions of source code must retain the above copyright notice,
+** this list of conditions and the following disclaimer.
+**
+** 2. Redistributions in binary form must reproduce the above copyright notice,
+** this list of conditions and the following disclaimer in the documentation
+** and/or other materials provided with the distribution.
+**
+** Subject to the terms and conditions of this license, each copyright holder
+** and contributor hereby grants to those receiving rights under this license
+** a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+** (except for failure to satisfy the conditions of this license) patent license
+** to make, have made, use, offer to sell, sell, import, and otherwise transfer
+** this software, where such license applies only to those patent claims, already
+** acquired or hereafter acquired, licensable by such copyright holder or contributor
+** that are necessarily infringed by:
+**
+** (a) their Contribution(s) (the licensed copyrights of copyright holders and
+** non-copyrightable additions of contributors, in source or binary form) alone;
+** or
+**
+** (b) combination of their Contribution(s) with the work of authorship to which
+** such Contribution(s) was added by such copyright holder or contributor, if,
+** at the time the Contribution is added, such addition causes such combination
+** to be necessarily infringed. The patent license shall not apply to any other
+** combinations which include the Contribution.
+**
+** Except as expressly stated above, no rights or licenses from any copyright
+** holder or contributor is granted under this license, whether expressly, by
+** implication, estoppel or otherwise.
+**
+** DISCLAIMER
+**
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+** ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+** LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+** DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+** SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+** CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+** OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+** USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+**
+****************************************************************************/
+#define _GNU_SOURCE
+#include <stdlib.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <time.h>
+
+#include "processmonitor.h"
+
+static processmonitor_t processmonitor;
+
+amxd_dm_t* processmonitor_get_dm(void) {
+    return processmonitor.dm;
+}
+
+amxo_parser_t* processmonitor_get_parser(void) {
+    return processmonitor.parser;
+}
+
+static void fixme_reboot(UNUSED const char* reason) {
+// FIXME: implement once a reboot api with reason is provided
+    SAH_TRACE_IN();
+    SAH_TRACE_WARNING("reboot [reason:%s]", reason);
+    SAH_TRACE_OUT();
+}
+
+static void pm_do_reboot_debug(processmonitor_t* pm) {
+    struct stat statbuf;
+    time_t now;
+    struct tm reboot_start;
+
+    time(&now);
+    amxc_ts_to_tm_utc(&pm->reboot_start, &reboot_start);
+
+    if(!stat(PM_DEBUG_INFORMATION_FILE, &statbuf)) {
+        SAH_TRACE_ERROR("Debug information is in, executing NMC reboot.");
+
+        fixme_reboot("Process Monitor");
+        pm->reboot_stage = PM_REBOOT_STAGE_NMC;
+        amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
+
+        SAH_TRACE_ERROR("System entered the NetModeConfig Reboot stage");
+    } else if(now >= timegm(&reboot_start) + PM_GET_DEBUG_MAX_TIMEOUT) {
+        SAH_TRACE_ERROR("Debug information not yet in after %d seconds, executing NMC reboot.", PM_GET_DEBUG_MAX_TIMEOUT);
+
+        fixme_reboot("Process Monitor");
+        pm->reboot_stage = PM_REBOOT_STAGE_NMC;
+        amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
+
+        SAH_TRACE_ERROR("System entered the NetModeConfig Reboot stage");
+    } else {
+        SAH_TRACE_ERROR("Debug information not yet in, waiting ...");
+        amxp_timer_start(pm->reboot, PM_REBOOT_DEBUG_TIMEOUT);
+    }
+}
+
+static void pm_do_reboot_stage(UNUSED amxp_timer_t* timer, void* priv) {
+    processmonitor_t* pm = (processmonitor_t*) priv;
+
+    if(pm == NULL) {
+        SAH_TRACE_ERROR("Programming error, unexpected NULL pointer");
+        return;
+    }
+
+    switch(pm->reboot_stage) {
+    case PM_REBOOT_STAGE_DEBUG:
+        pm_do_reboot_debug(pm);
+
+        break;
+    case PM_REBOOT_STAGE_NMC:
+        SAH_TRACE_ERROR("System still active after NetModeConfig reboot, trying with Shell reboot");
+
+        if(system("reboot") < 0) {
+            SAH_TRACE_ERROR("Error executing the reboot command");
+        }
+
+        pm->reboot_stage = PM_REBOOT_STAGE_SHELL;
+        amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
+
+        SAH_TRACE_ERROR("System entered the Shell Reboot stage");
+        break;
+    default:
+        break;
+    }
+}
+
+static void pm_update_test_interval(processmonitor_t* pm) {
+    uint32_t old = 0;
+    uint32_t diff = 0;
+    uint32_t rem = 0;
+
+    when_null_trace(pm, exit, ERROR, "PM is NULL");
+    when_null_trace(pm->object, exit, ERROR, "PM object is NULL");
+
+    old = pm->test_interval;
+
+    if(pm->num_valid_tests == 0) {
+        pm->test_interval = 0;
+    } else {
+        pm->test_interval = amxd_object_get_value(uint32_t, pm->object, "CycleDuration", NULL) / pm->num_valid_tests;
+    }
+
+    if(pm->testing_active && (amxp_timer_get_state(pm->timer_test) == amxp_timer_running) && (pm->test_interval < old)) {
+        diff = (old - pm->test_interval) * 1000;
+        rem = amxp_timer_remaining_time(pm->timer_test);
+
+        if(rem > diff) {
+            amxp_timer_start(pm->timer_test, rem - diff);
+        } else {
+            amxp_timer_start(pm->timer_test, 0);
+        }
+    }
+
+exit:
+    return;
+}
+
+processmonitor_t* pm_get_process_monitor(void) {
+    return &processmonitor;
+}
+
+bool pm_select_next_test(processmonitor_t* pm) {
+    amxc_llist_it_t* test = NULL;
+
+    if(pm->num_valid_tests == 0) {
+        pm->next_test = NULL;
+        return false;
+    }
+
+    if(pm->next_test != NULL) {
+        test = amxc_llist_it_get_next(pm->next_test);
+    } else {
+        test = amxc_llist_get_first(&(pm->tests));
+    }
+
+    // move to next valid test or end of list (test == NULL)
+    for(; test && !(((test_t*) amxc_container_of(test, test_t, it))->valid_conf); test = amxc_llist_it_get_next(test)) {
+    }
+
+    // if end of list, start from the beginning and search for a valid test
+    if(test == NULL) {
+        for(test = amxc_llist_get_first(&(pm->tests)); test && !(((test_t*) amxc_container_of(test, test_t, it))->valid_conf); test = amxc_llist_it_get_next(test)) {
+        }
+    }
+
+    pm->next_test = test;
+    if(test == NULL) {
+        SAH_TRACE_ERROR("Programming error - There should be a valid test, but I can't find it!");
+        return false;
+    }
+
+    return true;
+}
+
+bool pm_handle_test_update(processmonitor_t* pm, test_t* test) {
+    if(pm->timer_test == NULL) {
+        return false;
+    }
+
+    // update valid tests
+    pm->num_valid_tests = 0;
+    amxc_llist_for_each(lit, &(pm->tests)) {
+        test_t* temp_test = amxc_llist_it_get_data(lit, test_t, it);
+        if(temp_test->valid_conf != 0) {
+            pm->num_valid_tests++;
+        }
+    }
+
+    pm_update_test_interval(pm);
+
+    if((&(test->it) == pm->next_test) && (test->valid_conf == false)) {
+        pm_select_next_test(pm);
+    }
+
+    if(pm->testing_active && !pm->num_valid_tests) {
+        SAH_TRACE_NOTICE("No valid configurations, stop testing");
+        amxp_timer_stop(pm->timer_test);
+        pm->testing_active = false;
+    } else if(!pm->testing_active && pm->num_valid_tests) {
+        SAH_TRACE_NOTICE("Valid configurations, start testing");
+        if(pm->next_test == NULL) {
+            pm_select_next_test(pm);
+        }
+
+        amxp_timer_start(pm->timer_test, 0);
+        pm->testing_active = true;
+    }
+
+    return true;
+}
+
+void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now) {
+    if(pm->reboot_stage != PM_REBOOT_STAGE_NONE) {
+        SAH_TRACE_NOTICE("Got new reboot request, but system is already in reboot stage");
+        return;
+    }
+
+    /* Stop the tests! */
+    amxp_timer_stop(pm->timer_test);
+
+    amxd_object_set_value(amxc_ts_t, pm->object, "LastReboot", &ts_now);
+    amxd_object_set_value(cstring_t, pm->object, "RebootReason", reason);
+
+    SAH_TRACE_ERROR("Rebooting the system: '%s'", reason);
+    SAH_TRACE_ERROR("Retrieving debug information...");
+
+    unlink(PM_DEBUG_INFORMATION_FILE);
+    if(system("(/bin/getDebugInformation " PM_DEBUG_INFORMATION_FILE ".tmp; mv -f " PM_DEBUG_INFORMATION_FILE ".tmp " PM_DEBUG_INFORMATION_FILE ") &") < 0) {
+        SAH_TRACE_ERROR("Error executing the getDebugInformation command");
+    }
+
+    pm->reboot_stage = PM_REBOOT_STAGE_DEBUG;
+    pm->reboot_start = ts_now;
+    amxp_timer_start(pm->reboot, PM_REBOOT_DEBUG_TIMEOUT);
+
+    SAH_TRACE_ERROR("System entered the Debug Reboot stage");
+}
+
+void pm_do_test(amxp_timer_t* timer, void* priv) {
+    processmonitor_t* pm = (processmonitor_t*) priv;
+
+    if((pm == NULL) || (pm->next_test == NULL)) {
+        SAH_TRACE_ERROR("Programming error, unexpected NULL pointer");
+        return;
+    }
+
+    pm_perform_test(amxc_container_of(pm->next_test, test_t, it));
+
+    pm_select_next_test(pm);
+
+    amxp_timer_start(timer, pm->test_interval * 1000);
+}
+
+static int initialize(amxd_dm_t* dm, amxo_parser_t* parser) {
+    int32_t res = -1;
+    processmonitor.dm = dm;
+    processmonitor.parser = parser;
+    processmonitor.object = amxd_dm_get_object(dm, "ProcessMonitor");
+
+    amxc_llist_init(&(processmonitor.tests));
+
+    when_failed_trace(amxp_timer_new(&processmonitor.timer_test, pm_do_test, &processmonitor), exit, ERROR, "Failed to create timer for do_test");
+    when_failed_trace(amxp_timer_new(&processmonitor.reboot, pm_do_reboot_stage, &processmonitor), exit, ERROR, "Failed to create timer for do_reboot_stage");
+
+    res = 0;
+
+exit:
+    return res;
+}
+
+static void test_delete(amxc_llist_it_t* it) {
+    test_t* test = amxc_container_of(it, test_t, it);
+    pm_release_test(test);
+}
+
+static bool cleanup(void) {
+    amxp_timer_delete(&(processmonitor.timer_test));
+    amxp_timer_delete(&(processmonitor.reboot));
+    amxc_llist_clean(&(processmonitor.tests), test_delete);
+    processmonitor.dm = NULL;
+    processmonitor.parser = NULL;
+    return 0;
+}
+
+amxd_status_t _pm_write_cycle_duration(amxd_object_t* object,
+                                       amxd_param_t* param,
+                                       amxd_action_t reason,
+                                       const amxc_var_t* const args,
+                                       amxc_var_t* const retval,
+                                       void* priv) {
+    SAH_TRACE_IN();
+    amxd_status_t status = amxd_status_ok;
+    processmonitor_t* pm = pm_get_process_monitor();
+
+    if(reason != action_param_write) {
+        status = amxd_status_function_not_implemented;
+        goto exit;
+    }
+
+    // write handler data back to dm object before manipulating it
+    status = amxd_action_param_write(object, param, reason, args, retval, priv);
+
+    pm_update_test_interval(pm);
+
+exit:
+    SAH_TRACE_OUT();
+    return status;
+}
+
+amxd_status_t _pm_read_test_interval(UNUSED amxd_object_t* object,
+                                     UNUSED amxd_param_t* param,
+                                     amxd_action_t reason,
+                                     UNUSED const amxc_var_t* const args,
+                                     amxc_var_t* const retval,
+                                     UNUSED void* priv) {
+    SAH_TRACE_IN();
+    amxd_status_t status = amxd_status_ok;
+    processmonitor_t* pm = pm_get_process_monitor();
+
+    if(reason != action_param_read) {
+        status = amxd_status_function_not_implemented;
+        goto exit;
+    }
+
+    amxc_var_set_uint32_t(retval, (uint32_t) (pm->test_interval));
+exit:
+    SAH_TRACE_OUT();
+    return status;
+}
+
+int _processmonitor_main(int reason,
+                         amxd_dm_t* dm,
+                         amxo_parser_t* parser) {
+    int retval = 0;
+    switch(reason) {
+    case 0:     // START
+        SAH_TRACE_WARNING("Starting %s", ME);
+        retval = initialize(dm, parser);
+        break;
+    case 1:     // STOP
+        SAH_TRACE_WARNING("Stoping %s", ME);
+        retval = cleanup();
+        break;
+    }
+
+    return retval;
+}

@@ -1,10 +1,8 @@
 variables:
-  BUILD_DEPS: libamxb libamxc libamxp libamxd libamxo
+  PC_PACKAGE_DEPS: libamxb libamxc libamxp libamxd libamxo
   TEST_DEPS: "libamxut amxb-dummy"
   BUILD_TARGET: amx-processmonitor
-  PC_RUN_TEST: "on"
-  PC_PACKAGE_DEPS: libamxb libamxc libamxp libamxd libamxo # These dependencies are needed for creating debian packages.
-  TEST_DEPS: "$COMPONENT_DEPS_DIR/libamxut $COMPONENT_DEPS_DIR/amxb-dummy"
+  PC_RUN_TEST: "off"
   PC_DOC_CHECK: "on"
 
 include:

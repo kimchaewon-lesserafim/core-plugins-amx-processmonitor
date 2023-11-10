@@ -1,3 +1,10 @@
+amx-processmonitor (0.1.1) unstable; urgency=medium
+
+  * [processmonitor] Hardcode CONFIG_RWDATAPATH globally
+  * Opensource component
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 10 Nov 2023 11:37:05 +0000
+
 amx-processmonitor (0.1.0) unstable; urgency=medium
 
   * [ProcessMonitor] implementation of the processmonitor

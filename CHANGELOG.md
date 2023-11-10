@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.1 - 2023-11-10(11:37:05 +0000)
+
+### Fixes
+
+- [processmonitor] Hardcode CONFIG_RWDATAPATH globally
+
+### Other
+
+- Opensource component
+
 ## Release v0.1.0 - 2023-10-23(13:49:29 +0000)
 
 ### New

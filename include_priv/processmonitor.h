@@ -81,11 +81,7 @@ extern "C"
 amxd_dm_t* PRIVATE processmonitor_get_dm(void);
 amxo_parser_t* PRIVATE processmonitor_get_parser(void);
 
-// redefine of macros for test pipeline
-#ifdef UNIT_TEST
-// normally defined by the build env
 #define CONFIG_RWDATAPATH "/cfg/system"
-#endif
 #define PM_DEBUG_INFORMATION_FILE   CONFIG_RWDATAPATH "/pm_debug_info.txt"
 #define SCRIPT_DIR                  "/usr/lib/processmonitor/scripts/"
 

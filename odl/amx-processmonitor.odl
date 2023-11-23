@@ -75,7 +75,9 @@
         dm-save = true,
         load-dm-events = true,
         dm-save-on-changed = true,
-        dm-save-delay = 500
+        dm-save-delay = 500,
+        dm-defaults = "defaults.d/",
+        directory = "${storage-path}/odl"
     };
 
 }
@@ -83,7 +85,6 @@
 import "${name}.so" as "${name}";
 
 include "${definition_file}";
-include "${defaults_file}";
 #include "mod_sahtrace.odl";
 
 %define {

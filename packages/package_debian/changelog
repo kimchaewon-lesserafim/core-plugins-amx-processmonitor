@@ -1,3 +1,9 @@
+amx-processmonitor (0.1.2) unstable; urgency=medium
+
+  * Issue: HOP-5099 ProcessMonitor initialisation
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 23 Nov 2023 16:32:22 +0000
+
 amx-processmonitor (0.1.1) unstable; urgency=medium
 
   * Issue: HOP-4962 [processmonitor] Hardcode CONFIG_RWDATAPATH globally

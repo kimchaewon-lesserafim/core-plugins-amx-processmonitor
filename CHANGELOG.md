@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.3 - 2023-12-05(20:22:49 +0000)
+
+### Changes
+
+- Remove deviceid as default and replace by firewall
+
 ## Release v0.1.2 - 2023-11-23(16:32:21 +0000)
 
 ### Fixes

@@ -64,9 +64,9 @@
             parameter TestResetInterval = 3600;
         }
         instance add (2, "") {
-            parameter Name = "deviceid";
+            parameter Name = "tr181-firewall";
             parameter Type = "Plugin";
-            parameter Subject = "DeviceID";
+            parameter Subject = "Firewall";
             parameter MaxFailNum = 2;
             parameter MaxFailDuration = -1;
             parameter FailAction = "RESTART";

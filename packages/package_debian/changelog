@@ -1,3 +1,9 @@
+amx-processmonitor (0.1.4) unstable; urgency=medium
+
+  * add object-changed events for automated tests
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 07 Dec 2023 10:41:23 +0000
+
 amx-processmonitor (0.1.3) unstable; urgency=medium
 
   * Remove deviceid as default and replace by firewall

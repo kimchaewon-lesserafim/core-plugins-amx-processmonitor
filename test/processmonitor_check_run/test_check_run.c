@@ -102,7 +102,7 @@ int test_setup(void** state) {
 }
 
 void test_check_test(UNUSED void** state) {
-    amxd_dm_t* dm = processmonitor_get_dm();
+    amxd_dm_t* dm = get_dm();
     amxo_parser_t* parser = processmonitor_get_parser();
     amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
     processmonitor_t* pm = pm_get_process_monitor();
@@ -143,7 +143,7 @@ void test_check_test(UNUSED void** state) {
 }
 
 void test_change_subject_test(UNUSED void** state) {
-    amxd_dm_t* dm = processmonitor_get_dm();
+    amxd_dm_t* dm = get_dm();
     amxo_parser_t* parser = processmonitor_get_parser();
     amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
     processmonitor_t* pm = pm_get_process_monitor();
@@ -191,7 +191,7 @@ void test_change_subject_test(UNUSED void** state) {
 }
 
 void test_change_testinterval_pm(UNUSED void** state) {
-    amxd_dm_t* dm = processmonitor_get_dm();
+    amxd_dm_t* dm = get_dm();
     amxo_parser_t* parser = processmonitor_get_parser();
     amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
     processmonitor_t* pm = pm_get_process_monitor();
@@ -241,7 +241,7 @@ void test_change_testinterval_pm(UNUSED void** state) {
 }
 
 void test_change_testinterval_test(UNUSED void** state) {
-    amxd_dm_t* dm = processmonitor_get_dm();
+    amxd_dm_t* dm = get_dm();
     amxo_parser_t* parser = processmonitor_get_parser();
     amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
     processmonitor_t* pm = pm_get_process_monitor();

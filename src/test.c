@@ -122,8 +122,16 @@ static bool pm_update_char_value(char** current, const char* new) {
 }
 
 static void pm_set_fail_actions_param(amxd_object_t* object, uint32_t cnt, amxc_ts_t ts_now) {
-    amxd_object_set_value(uint32_t, object, "NumFailActions", cnt);
-    amxd_object_set_value(amxc_ts_t, object, "LastFailAction", &ts_now);
+    amxd_trans_t trans;
+    amxd_trans_init(&trans);
+    amxd_trans_select_object(&trans, object);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(uint32_t, &trans, "NumFailActions", cnt);
+    amxd_trans_set_value(amxc_ts_t, &trans, "LastFailAction", &ts_now);
+    if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
+        SAH_TRACE_ERROR("Transaction failed");
+    }
+    amxd_trans_clean(&trans);
 }
 
 static void pm_execute_action(test_t* test, bool too_often) {
@@ -286,25 +294,35 @@ static void pm_validate_test(test_t* test) {
     bool script_exists = false;
     struct stat s;
     char script[255] = {0};
+    amxd_trans_t trans;
 
     if(test == NULL) {
         SAH_TRACE_ERROR("test is null");
         return;
     }
 
+    amxd_trans_init(&trans);
+    amxd_trans_select_object(&trans, test->object);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
     snprintf(script, 255, "%s%s", SCRIPT_DIR, test->name);
     script_exists = !stat(script, &s);
 
     if(pm_check_config_validity(test, script_exists, script) == false) {
-        amxd_object_set_value(cstring_t, test->object, "Health", "Bad configuration");
+        amxd_trans_set_value(cstring_t, &trans, "Health", "Bad configuration");
     } else {
-        amxd_object_set_value(cstring_t, test->object, "Health", "Awaiting check");
+        amxd_trans_set_value(cstring_t, &trans, "Health", "Awaiting check");
     }
 
     test->current_test_interval = test->test_interval > 0 ? test->test_interval : 0;
-    amxd_object_set_value(uint32_t, test->object, "CurrentTestInterval", test->current_test_interval);
+    amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
+
+    if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
+        SAH_TRACE_ERROR("Transaction failed");
+    }
 
     pm_handle_test_update(test->pm, test);
+    amxd_trans_clean(&trans);
 }
 
 static test_t* pm_create_test(processmonitor_t* pm, amxd_object_t* object) {
@@ -457,18 +475,24 @@ void pm_perform_test(test_t* test) {
 }
 
 static void pm_update_test_status(test_t* test, const char* health, time_t tt, amxc_ts_t empty_converted, amxc_ts_t now_converted) {
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_object(&trans, test->object);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
     if(test->result) {
         time_t successful_since;
         struct tm tm_successful_since;
         if((health == NULL) || strcmp(health, "Good")) {
-            amxd_object_set_value(cstring_t, test->object, "Health", "Good");
-            amxd_object_set_value(amxc_ts_t, test->object, "SuccessfulSince", &now_converted);
-            amxd_object_set_value(amxc_ts_t, test->object, "FailedSince", &empty_converted);
+            amxd_trans_set_value(cstring_t, &trans, "Health", "Good");
+            amxd_trans_set_value(amxc_ts_t, &trans, "SuccessfulSince", &now_converted);
+            amxd_trans_set_value(amxc_ts_t, &trans, "FailedSince", &empty_converted);
             test->failed_since = empty_converted;
             test->successful_since = now_converted;
         }
-        amxd_object_set_value(amxc_ts_t, test->object, "LastSuccess", &now_converted);
-        amxd_object_set_value(uint32_t, test->object, "NumFailed", 0);
+        amxd_trans_set_value(amxc_ts_t, &trans, "LastSuccess", &now_converted);
+        amxd_trans_set_value(uint32_t, &trans, "NumFailed", 0);
 
         amxc_ts_to_tm_utc(&test->successful_since, &tm_successful_since);
         successful_since = timegm(&tm_successful_since);
@@ -478,27 +502,31 @@ static void pm_update_test_status(test_t* test, const char* health, time_t tt, a
             // reset test interval
             SAH_TRACE_INFO("'%s' reset test interval", test->name);
             test->current_test_interval = test->test_interval;
-            amxd_object_set_value(uint32_t, test->object, "CurrentTestInterval", test->current_test_interval);
+            amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
         }
     } else {
         if((health == NULL) || strcmp(health, "Bad")) {
-            amxd_object_set_value(cstring_t, test->object, "Health", "Bad");
-            amxd_object_set_value(amxc_ts_t, test->object, "FailedSince", &now_converted);
-            amxd_object_set_value(amxc_ts_t, test->object, "SuccessfulSince", &empty_converted);
+            amxd_trans_set_value(cstring_t, &trans, "Health", "Bad");
+            amxd_trans_set_value(amxc_ts_t, &trans, "FailedSince", &now_converted);
+            amxd_trans_set_value(amxc_ts_t, &trans, "SuccessfulSince", &empty_converted);
             test->failed_since = now_converted;
             test->successful_since = empty_converted;
         }
-        amxd_object_set_value(uint32_t, test->object, "NumFailed", amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) + 1);
+        amxd_trans_set_value(uint32_t, &trans, "NumFailed", amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) + 1);
 
         // update test interval
         test->current_test_interval = test->current_test_interval * test->test_interval_multiplier;
         if(test->max_fail_duration > 0) {
             test->current_test_interval = MIN(test->current_test_interval, (unsigned int) test->max_fail_duration);
         }
-        amxd_object_set_value(uint32_t, test->object, "CurrentTestInterval", test->current_test_interval);
+        amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
 
         pm_check_test(test);
     }
+    if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
+        SAH_TRACE_ERROR("Transaction failed");
+    }
+    amxd_trans_clean(&trans);
 }
 
 void pm_handle_result(test_t* test) {
@@ -507,6 +535,7 @@ void pm_handle_result(test_t* test) {
     struct tm now;
     amxc_ts_t empty_converted = {0, 0, 0};
     amxc_ts_t now_converted = {0, 0, 0};
+    amxd_trans_t trans;
 
     if(test == NULL) {
         SAH_TRACE_ERROR("test is null");
@@ -526,13 +555,23 @@ void pm_handle_result(test_t* test) {
         return;
     }
 
+    amxd_trans_init(&trans);
+    amxd_trans_select_object(&trans, test->object);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
     time(&tt);
     gmtime_r(&tt, &now);
     amxc_ts_from_tm(&now_converted, &now);
-    amxd_object_set_value(amxc_ts_t, test->object, "LastCheck", &now_converted);
+    amxd_trans_set_value(amxc_ts_t, &trans, "LastCheck", &now_converted);
+    if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
+        SAH_TRACE_ERROR("Transaction failed");
+    }
+
     test->last_check = now_converted;
     health = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Health"));
     pm_update_test_status(test, health, tt, empty_converted, now_converted);
+
+    amxd_trans_clean(&trans);
 }
 
 void _pm_test_added(UNUSED const char* const sig_name,
@@ -541,7 +580,7 @@ void _pm_test_added(UNUSED const char* const sig_name,
     SAH_TRACE_IN();
     processmonitor_t* pm = pm_get_process_monitor();
     test_t* test = NULL;
-    amxd_object_t* object = amxd_dm_signal_get_object(processmonitor_get_dm(), data);
+    amxd_object_t* object = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* test_instance_object = NULL;
 
     when_null_trace(object, exit, ERROR, "Data model object from signal %s is NULL", sig_name);
@@ -633,7 +672,7 @@ void _pm_test_changed(UNUSED const char* const sig_name,
     bool changed = false;
     int old_type = 0;
     test_t* test = NULL;
-    amxd_object_t* object = amxd_dm_signal_get_object(processmonitor_get_dm(), data);
+    amxd_object_t* object = amxd_dm_signal_get_object(get_dm(), data);
 
     when_null_trace(object, exit, ERROR, "Data model object from signal %s is NULL", sig_name);
 

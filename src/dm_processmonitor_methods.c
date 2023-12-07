@@ -60,7 +60,7 @@ amxd_status_t _reset(amxd_object_t* object,
                      UNUSED amxc_var_t* ret) {
     amxd_trans_t transaction;
     amxd_status_t status = amxd_status_ok;
-    amxd_dm_t* dm = processmonitor_get_dm();
+    amxd_dm_t* dm = get_dm();
     amxc_ts_t ts = {0, 0, 0};
 
     if(object == NULL) {

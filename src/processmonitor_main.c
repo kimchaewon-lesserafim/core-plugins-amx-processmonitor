@@ -62,7 +62,7 @@
 
 static processmonitor_t processmonitor;
 
-amxd_dm_t* processmonitor_get_dm(void) {
+amxd_dm_t* get_dm(void) {
     return processmonitor.dm;
 }
 
@@ -243,16 +243,26 @@ bool pm_handle_test_update(processmonitor_t* pm, test_t* test) {
 }
 
 void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now) {
+    amxd_trans_t trans;
+
     if(pm->reboot_stage != PM_REBOOT_STAGE_NONE) {
         SAH_TRACE_NOTICE("Got new reboot request, but system is already in reboot stage");
         return;
     }
 
+    amxd_trans_init(&trans);
+    amxd_trans_select_object(&trans, pm->object);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
     /* Stop the tests! */
     amxp_timer_stop(pm->timer_test);
 
-    amxd_object_set_value(amxc_ts_t, pm->object, "LastReboot", &ts_now);
-    amxd_object_set_value(cstring_t, pm->object, "RebootReason", reason);
+    amxd_trans_set_value(amxc_ts_t, &trans, "LastReboot", &ts_now);
+    amxd_trans_set_value(cstring_t, &trans, "RebootReason", reason);
+
+    if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
+        SAH_TRACE_ERROR("Transaction failed");
+    }
 
     SAH_TRACE_ERROR("Rebooting the system: '%s'", reason);
     SAH_TRACE_ERROR("Retrieving debug information...");
@@ -267,6 +277,7 @@ void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now) {
     amxp_timer_start(pm->reboot, PM_REBOOT_DEBUG_TIMEOUT);
 
     SAH_TRACE_ERROR("System entered the Debug Reboot stage");
+    amxd_trans_clean(&trans);
 }
 
 void pm_do_test(amxp_timer_t* timer, void* priv) {

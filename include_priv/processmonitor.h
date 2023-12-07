@@ -78,7 +78,7 @@ extern "C"
 #define ME "processmonitor"
 #define UNUSED __attribute__((unused))
 
-amxd_dm_t* PRIVATE processmonitor_get_dm(void);
+amxd_dm_t* PRIVATE get_dm(void);
 amxo_parser_t* PRIVATE processmonitor_get_parser(void);
 
 #define CONFIG_RWDATAPATH "/cfg/system"

@@ -12,13 +12,16 @@ case $1 in
         else
             killall ${name}
         fi
+        sleep 1
         ;;
     restart)
         $0 stop
-        sleep 1
         $0 start
         ;;
+    debuginfo)
+        ubus-cli "ProcessMonitor.?"
+        ;;
     *)
-        echo "Usage : $0 [start|boot|stop|shutdown|restart]"
+        echo "Usage : $0 [start|boot|stop|shutdown|debuginfo|restart]"
         ;;
 esac

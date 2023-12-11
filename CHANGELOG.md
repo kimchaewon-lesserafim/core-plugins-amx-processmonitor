@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.5 - 2023-12-11(12:15:51 +0000)
+
+### Fixes
+
+- Implementation of debugInfo is Missing.
+
 ## Release v0.1.4 - 2023-12-07(10:41:23 +0000)
 
 ### Fixes

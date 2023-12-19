@@ -1,5 +1,6 @@
 #!/bin/sh
 
+source /usr/lib/amx/scripts/amx_init_functions.sh
 name="amx-processmonitor"
 
 case $1 in
@@ -7,12 +8,7 @@ case $1 in
         ${name} -D
         ;;
     stop|shutdown)
-        if [ -f "/var/run/${name}.pid" ]; then
-            kill `cat /var/run/${name}.pid`
-        else
-            killall ${name}
-        fi
-        sleep 1
+        process_stop_shutdown ${name} 5
         ;;
     restart)
         $0 stop

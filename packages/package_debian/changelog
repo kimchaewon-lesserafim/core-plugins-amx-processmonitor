@@ -1,3 +1,9 @@
+amx-processmonitor (0.1.6) unstable; urgency=medium
+
+  * [ProcessMonitor] cleanup plugin
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 19 Dec 2023 11:23:51 +0000
+
 amx-processmonitor (0.1.5) unstable; urgency=medium
 
   * Implementation of debugInfo is Missing.

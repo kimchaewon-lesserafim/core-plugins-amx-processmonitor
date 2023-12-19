@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.6 - 2023-12-19(11:23:50 +0000)
+
+### Fixes
+
+- [ProcessMonitor] cleanup plugin
+
 ## Release v0.1.5 - 2023-12-11(12:15:51 +0000)
 
 ### Fixes

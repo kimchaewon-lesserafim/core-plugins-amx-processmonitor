@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.7 - 2024-01-22(15:04:41 +0000)
+
+### Other
+
+- create instances by name iso index
+
 ## Release v0.1.6 - 2023-12-19(11:23:50 +0000)
 
 ### Fixes

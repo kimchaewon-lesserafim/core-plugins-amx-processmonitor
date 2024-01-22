@@ -1,6 +1,6 @@
 %populate {
     object ProcessMonitor.Test {
-        instance add (1, "") {
+        instance add ("cwmp_plugin") {
             parameter Name = "cwmp_plugin";
             parameter Type = "Process";
             parameter Subject = "/var/run/cwmp_plugin.pid";
@@ -10,7 +10,7 @@
             parameter TestInterval = 5;
             parameter TestResetInterval = 3600;
         }
-        instance add (2, "") {
+        instance add ("tr181-firewall") {
             parameter Name = "tr181-firewall";
             parameter Type = "Plugin";
             parameter Subject = "Firewall";

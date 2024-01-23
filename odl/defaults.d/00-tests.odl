@@ -16,7 +16,7 @@
             parameter Subject = "Firewall";
             parameter MaxFailNum = 2;
             parameter MaxFailDuration = -1;
-            parameter FailAction = "RESTART";
+            parameter FailAction = "NO_ACTION"; // It is not allowed to restart the firewall
             parameter TestInterval = 5;
             parameter TestResetInterval = 3600;
         }

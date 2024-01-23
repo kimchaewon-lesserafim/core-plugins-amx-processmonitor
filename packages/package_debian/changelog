@@ -1,3 +1,9 @@
+amx-processmonitor (0.1.8) unstable; urgency=medium
+
+  * Do not restart the firewall in case it stops working
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 23 Jan 2024 20:29:47 +0000
+
 amx-processmonitor (0.1.7) unstable; urgency=medium
 
   * create instances by name iso index

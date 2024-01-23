@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.8 - 2024-01-23(20:29:47 +0000)
+
+### Fixes
+
+- Do not restart the firewall in case it stops working
+
 ## Release v0.1.7 - 2024-01-22(15:04:41 +0000)
 
 ### Other

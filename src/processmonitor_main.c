@@ -72,9 +72,9 @@ amxo_parser_t* processmonitor_get_parser(void) {
 
 static void fixme_reboot(UNUSED const char* reason) {
 // FIXME: implement once a reboot api with reason is provided
-    SAH_TRACE_IN();
-    SAH_TRACE_WARNING("reboot [reason:%s]", reason);
-    SAH_TRACE_OUT();
+    SAH_TRACEZ_IN(ME);
+    SAH_TRACEZ_WARNING(ME, "reboot [reason:%s]", reason);
+    SAH_TRACEZ_OUT(ME);
 }
 
 static void pm_do_reboot_debug(processmonitor_t* pm) {
@@ -86,23 +86,23 @@ static void pm_do_reboot_debug(processmonitor_t* pm) {
     amxc_ts_to_tm_utc(&pm->reboot_start, &reboot_start);
 
     if(!stat(PM_DEBUG_INFORMATION_FILE, &statbuf)) {
-        SAH_TRACE_ERROR("Debug information is in, executing NMC reboot.");
+        SAH_TRACEZ_ERROR(ME, "Debug information is in, executing NMC reboot.");
 
         fixme_reboot("Process Monitor");
         pm->reboot_stage = PM_REBOOT_STAGE_NMC;
         amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
 
-        SAH_TRACE_ERROR("System entered the NetModeConfig Reboot stage");
+        SAH_TRACEZ_ERROR(ME, "System entered the NetModeConfig Reboot stage");
     } else if(now >= timegm(&reboot_start) + PM_GET_DEBUG_MAX_TIMEOUT) {
-        SAH_TRACE_ERROR("Debug information not yet in after %d seconds, executing NMC reboot.", PM_GET_DEBUG_MAX_TIMEOUT);
+        SAH_TRACEZ_ERROR(ME, "Debug information not yet in after %d seconds, executing NMC reboot.", PM_GET_DEBUG_MAX_TIMEOUT);
 
         fixme_reboot("Process Monitor");
         pm->reboot_stage = PM_REBOOT_STAGE_NMC;
         amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
 
-        SAH_TRACE_ERROR("System entered the NetModeConfig Reboot stage");
+        SAH_TRACEZ_ERROR(ME, "System entered the NetModeConfig Reboot stage");
     } else {
-        SAH_TRACE_ERROR("Debug information not yet in, waiting ...");
+        SAH_TRACEZ_ERROR(ME, "Debug information not yet in, waiting ...");
         amxp_timer_start(pm->reboot, PM_REBOOT_DEBUG_TIMEOUT);
     }
 }
@@ -111,7 +111,7 @@ static void pm_do_reboot_stage(UNUSED amxp_timer_t* timer, void* priv) {
     processmonitor_t* pm = (processmonitor_t*) priv;
 
     if(pm == NULL) {
-        SAH_TRACE_ERROR("Programming error, unexpected NULL pointer");
+        SAH_TRACEZ_ERROR(ME, "Programming error, unexpected NULL pointer");
         return;
     }
 
@@ -121,16 +121,16 @@ static void pm_do_reboot_stage(UNUSED amxp_timer_t* timer, void* priv) {
 
         break;
     case PM_REBOOT_STAGE_NMC:
-        SAH_TRACE_ERROR("System still active after NetModeConfig reboot, trying with Shell reboot");
+        SAH_TRACEZ_ERROR(ME, "System still active after NetModeConfig reboot, trying with Shell reboot");
 
         if(system("reboot") < 0) {
-            SAH_TRACE_ERROR("Error executing the reboot command");
+            SAH_TRACEZ_ERROR(ME, "Error executing the reboot command");
         }
 
         pm->reboot_stage = PM_REBOOT_STAGE_SHELL;
         amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
 
-        SAH_TRACE_ERROR("System entered the Shell Reboot stage");
+        SAH_TRACEZ_ERROR(ME, "System entered the Shell Reboot stage");
         break;
     default:
         break;
@@ -198,7 +198,7 @@ bool pm_select_next_test(processmonitor_t* pm) {
 
     pm->next_test = test;
     if(test == NULL) {
-        SAH_TRACE_ERROR("Programming error - There should be a valid test, but I can't find it!");
+        SAH_TRACEZ_ERROR(ME, "Programming error - There should be a valid test, but I can't find it!");
         return false;
     }
 
@@ -226,11 +226,11 @@ bool pm_handle_test_update(processmonitor_t* pm, test_t* test) {
     }
 
     if(pm->testing_active && !pm->num_valid_tests) {
-        SAH_TRACE_NOTICE("No valid configurations, stop testing");
+        SAH_TRACEZ_NOTICE(ME, "No valid configurations, stop testing");
         amxp_timer_stop(pm->timer_test);
         pm->testing_active = false;
     } else if(!pm->testing_active && pm->num_valid_tests) {
-        SAH_TRACE_NOTICE("Valid configurations, start testing");
+        SAH_TRACEZ_NOTICE(ME, "Valid configurations, start testing");
         if(pm->next_test == NULL) {
             pm_select_next_test(pm);
         }
@@ -246,7 +246,7 @@ void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now) {
     amxd_trans_t trans;
 
     if(pm->reboot_stage != PM_REBOOT_STAGE_NONE) {
-        SAH_TRACE_NOTICE("Got new reboot request, but system is already in reboot stage");
+        SAH_TRACEZ_NOTICE(ME, "Got new reboot request, but system is already in reboot stage");
         return;
     }
 
@@ -261,22 +261,22 @@ void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now) {
     amxd_trans_set_value(cstring_t, &trans, "RebootReason", reason);
 
     if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
-        SAH_TRACE_ERROR("Transaction failed");
+        SAH_TRACEZ_ERROR(ME, "Transaction failed");
     }
 
-    SAH_TRACE_ERROR("Rebooting the system: '%s'", reason);
-    SAH_TRACE_ERROR("Retrieving debug information...");
+    SAH_TRACEZ_ERROR(ME, "Rebooting the system: '%s'", reason);
+    SAH_TRACEZ_ERROR(ME, "Retrieving debug information...");
 
     unlink(PM_DEBUG_INFORMATION_FILE);
     if(system("(/bin/getDebugInformation " PM_DEBUG_INFORMATION_FILE ".tmp; mv -f " PM_DEBUG_INFORMATION_FILE ".tmp " PM_DEBUG_INFORMATION_FILE ") &") < 0) {
-        SAH_TRACE_ERROR("Error executing the getDebugInformation command");
+        SAH_TRACEZ_ERROR(ME, "Error executing the getDebugInformation command");
     }
 
     pm->reboot_stage = PM_REBOOT_STAGE_DEBUG;
     pm->reboot_start = ts_now;
     amxp_timer_start(pm->reboot, PM_REBOOT_DEBUG_TIMEOUT);
 
-    SAH_TRACE_ERROR("System entered the Debug Reboot stage");
+    SAH_TRACEZ_ERROR(ME, "System entered the Debug Reboot stage");
     amxd_trans_clean(&trans);
 }
 
@@ -284,7 +284,7 @@ void pm_do_test(amxp_timer_t* timer, void* priv) {
     processmonitor_t* pm = (processmonitor_t*) priv;
 
     if((pm == NULL) || (pm->next_test == NULL)) {
-        SAH_TRACE_ERROR("Programming error, unexpected NULL pointer");
+        SAH_TRACEZ_ERROR(ME, "Programming error, unexpected NULL pointer");
         return;
     }
 
@@ -332,7 +332,7 @@ amxd_status_t _pm_write_cycle_duration(amxd_object_t* object,
                                        const amxc_var_t* const args,
                                        amxc_var_t* const retval,
                                        void* priv) {
-    SAH_TRACE_IN();
+    SAH_TRACEZ_IN(ME);
     amxd_status_t status = amxd_status_ok;
     processmonitor_t* pm = pm_get_process_monitor();
 
@@ -347,7 +347,7 @@ amxd_status_t _pm_write_cycle_duration(amxd_object_t* object,
     pm_update_test_interval(pm);
 
 exit:
-    SAH_TRACE_OUT();
+    SAH_TRACEZ_OUT(ME);
     return status;
 }
 
@@ -357,7 +357,7 @@ amxd_status_t _pm_read_test_interval(UNUSED amxd_object_t* object,
                                      UNUSED const amxc_var_t* const args,
                                      amxc_var_t* const retval,
                                      UNUSED void* priv) {
-    SAH_TRACE_IN();
+    SAH_TRACEZ_IN(ME);
     amxd_status_t status = amxd_status_ok;
     processmonitor_t* pm = pm_get_process_monitor();
 
@@ -368,7 +368,7 @@ amxd_status_t _pm_read_test_interval(UNUSED amxd_object_t* object,
 
     amxc_var_set_uint32_t(retval, (uint32_t) (pm->test_interval));
 exit:
-    SAH_TRACE_OUT();
+    SAH_TRACEZ_OUT(ME);
     return status;
 }
 
@@ -378,11 +378,11 @@ int _processmonitor_main(int reason,
     int retval = 0;
     switch(reason) {
     case 0:     // START
-        SAH_TRACE_WARNING("Starting %s", ME);
+        SAH_TRACEZ_INFO(ME, "Starting %s", ME);
         retval = initialize(dm, parser);
         break;
     case 1:     // STOP
-        SAH_TRACE_WARNING("Stoping %s", ME);
+        SAH_TRACEZ_INFO(ME, "Stoping %s", ME);
         retval = cleanup();
         break;
     }

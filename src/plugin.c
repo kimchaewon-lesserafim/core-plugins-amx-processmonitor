@@ -65,7 +65,7 @@ static void pm_plugin_test_done_handler(UNUSED const amxb_bus_ctx_t* bus_ctx,
                                         void* priv) {
     test_t* test = priv;
 
-    SAH_TRACE_WARNING("Plugin test status %d", status);
+    SAH_TRACEZ_INFO(ME, "Plugin test status %d", status);
     when_null_trace(test, exit, ERROR, "Plugin test is NULL");
 
     amxp_timer_stop(test->timer_check);
@@ -75,10 +75,10 @@ static void pm_plugin_test_done_handler(UNUSED const amxb_bus_ctx_t* bus_ctx,
     test->has_result = true;
 
     if((request != NULL) && (status == 0)) {
-        SAH_TRACE_INFO("Plugin test '%s' verified to be OK", test->name);
+        SAH_TRACEZ_INFO(ME, "Plugin test '%s' verified to be OK", test->name);
         test->result = true;
     } else {
-        SAH_TRACE_WARNING("Plugin test '%s' failed verification with error code %d", test->name ? test->name : "", status);
+        SAH_TRACEZ_WARNING(ME, "Plugin test '%s' failed verification with error code %d", test->name ? test->name : "", status);
         test->result = false;
     }
 
@@ -89,10 +89,10 @@ exit:
 }
 
 static bool pm_plugin_provide(test_t* test) {
-    SAH_TRACE_INFO("Providing environment for plugin test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Providing environment for plugin test '%s'", test->name);
 
     if(test->req != NULL) {
-        SAH_TRACE_ERROR("Programming error - providing plugin test while something is already provided");
+        SAH_TRACEZ_ERROR(ME, "Programming error - providing plugin test while something is already provided");
         return false;
     }
 
@@ -100,31 +100,31 @@ static bool pm_plugin_provide(test_t* test) {
 }
 
 static void pm_plugin_release(test_t* test) {
-    SAH_TRACE_INFO("Releasing environment for plugin test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Releasing environment for plugin test '%s'", test->name);
 
     pm_plugin_stop(test);
 }
 
 static bool pm_plugin_perform(test_t* test) {
     amxb_bus_ctx_t* bus_ctx = NULL;
-    SAH_TRACE_NOTICE("Verifying plugin test '%s', path is '%s'", test->name, test->subject);
+    SAH_TRACEZ_NOTICE(ME, "Verifying plugin test '%s', path is '%s'", test->name, test->subject);
 
     if(test->req != NULL) {
-        SAH_TRACE_ERROR("Environment is not ok to perform test");
+        SAH_TRACEZ_ERROR(ME, "Environment is not ok to perform test");
         return false;
     }
 
     amxp_timer_start(test->timer_check, amxd_object_get_value(uint32_t, test->pm->object, "TestPluginTimeout", NULL));
     bus_ctx = amxb_be_who_has(test->subject);
     if(bus_ctx == NULL) {
-        SAH_TRACE_ERROR("No bus ctx for plugin test '%s'", test->name);
+        SAH_TRACEZ_ERROR(ME, "No bus ctx for plugin test '%s'", test->name);
         return false;
     }
 
     test->req = amxb_async_call(bus_ctx, test->subject, "_get", NULL, pm_plugin_test_done_handler, test);
 
     if(test->req == NULL) {
-        SAH_TRACE_WARNING("Failed to verify plugin test '%s'", test->name);
+        SAH_TRACEZ_WARNING(ME, "Failed to verify plugin test '%s'", test->name);
         return false;
     }
 
@@ -132,7 +132,7 @@ static bool pm_plugin_perform(test_t* test) {
 }
 
 static bool pm_plugin_stop(test_t* test) {
-    SAH_TRACE_NOTICE("Stop verification of plugin test '%s'", test->name);
+    SAH_TRACEZ_NOTICE(ME, "Stop verification of plugin test '%s'", test->name);
 
     amxp_timer_stop(test->timer_check);
     amxb_close_request(&(test->req));
@@ -145,7 +145,7 @@ static void pm_plugin_timed_out(test_t* test) {
     amxb_close_request(&(test->req));
     test->req = NULL;
 
-    SAH_TRACE_WARNING("Plugin test '%s' timed out on verification", test->name);
+    SAH_TRACEZ_WARNING(ME, "Plugin test '%s' timed out on verification", test->name);
     test->has_result = true;
     test->result = false;
 

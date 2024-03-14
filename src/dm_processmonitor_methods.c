@@ -79,7 +79,7 @@ amxd_status_t _reset(amxd_object_t* object,
     amxd_trans_set_value(uint32_t, &transaction, "NumFailActions", 0);
     status = amxd_trans_apply(&transaction, dm);
     if(status != amxd_status_ok) {
-        SAH_TRACE_WARNING("Failed to call reset with error %d", status);
+        SAH_TRACEZ_WARNING(ME, "Failed to call reset with error %d", status);
     }
     amxd_trans_clean(&transaction);
 exit:

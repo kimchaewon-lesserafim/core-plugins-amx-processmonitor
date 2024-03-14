@@ -10,11 +10,11 @@
 
     sahtrace = {
         type = "syslog",
-        level = 200
+        level = "${default_log_level}"
     };
 
    trace-zones = {
-        "processmonitor" = 200
+        "processmonitor" = "${default_trace_zone_level}"
    };
 
     odl = {

@@ -72,25 +72,25 @@ static void pm_custom_test_event_handler(UNUSED const char* const sig_name,
     test->has_result = true;
     exit_code = GET_UINT32(data, "ExitCode");
     if(exit_code != EXIT_SUCCESS) {
-        SAH_TRACE_WARNING("Custom test '%s' failed verification", test->name);
+        SAH_TRACEZ_WARNING(ME, "Custom test '%s' failed verification", test->name);
         test->result = false;
     } else {
-        SAH_TRACE_INFO("Custom test '%s' verified to be OK", test->name);
+        SAH_TRACEZ_INFO(ME, "Custom test '%s' verified to be OK", test->name);
         test->result = true;
     }
     pm_handle_result(test);
 }
 
 static bool pm_custom_provide(test_t* test) {
-    SAH_TRACE_INFO("Providing environment for custom test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Providing environment for custom test '%s'", test->name);
 
     if(test->process != NULL) {
-        SAH_TRACE_ERROR("Programming error - providing custom test while something is already provided");
+        SAH_TRACEZ_ERROR(ME, "Programming error - providing custom test while something is already provided");
         return false;
     }
 
     if(amxp_subproc_new(&(test->process)) != 0) {
-        SAH_TRACE_ERROR("Failed to create process for custom test '%s'", test->name);
+        SAH_TRACEZ_ERROR(ME, "Failed to create process for custom test '%s'", test->name);
         return false;
     }
 
@@ -100,7 +100,7 @@ static bool pm_custom_provide(test_t* test) {
 }
 
 static void pm_custom_release(test_t* test) {
-    SAH_TRACE_INFO("Releasing environment for custom test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Releasing environment for custom test '%s'", test->name);
 
     pm_custom_stop(test);
 
@@ -109,10 +109,10 @@ static void pm_custom_release(test_t* test) {
 
 static bool pm_custom_perform(test_t* test) {
     char cmd[255];
-    SAH_TRACE_INFO("Perform custom test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Perform custom test '%s'", test->name);
 
     if((test->process == NULL) || amxp_subproc_is_running(test->process)) {
-        SAH_TRACE_ERROR("Environment is not ok to perform test");
+        SAH_TRACEZ_ERROR(ME, "Environment is not ok to perform test");
         return false;
     }
 
@@ -120,9 +120,9 @@ static bool pm_custom_perform(test_t* test) {
     amxp_slot_connect(amxp_subproc_get_sigmngr(test->process), "stop", NULL, pm_custom_test_event_handler, test);
 
     snprintf(cmd, 255, "%s%s test", SCRIPT_DIR, test->name);
-    SAH_TRACE_INFO("test '%s'", cmd);
+    SAH_TRACEZ_INFO(ME, "test '%s'", cmd);
     if(amxp_subproc_start(test->process, (char*) "/bin/sh", "-c", cmd, NULL) != 0) {
-        SAH_TRACE_WARNING("Failed to start process for custom test '%s'", test->name);
+        SAH_TRACEZ_WARNING(ME, "Failed to start process for custom test '%s'", test->name);
         return false;
     }
 
@@ -132,7 +132,7 @@ static bool pm_custom_perform(test_t* test) {
 }
 
 static bool pm_custom_stop(test_t* test) {
-    SAH_TRACE_NOTICE("Stop verification of custom test '%s'", test->name);
+    SAH_TRACEZ_NOTICE(ME, "Stop verification of custom test '%s'", test->name);
 
     if((test->process != NULL) && amxp_subproc_is_running(test->process)) {
         amxp_timer_stop(test->timer_check);
@@ -144,7 +144,7 @@ static bool pm_custom_stop(test_t* test) {
 }
 
 static void pm_custom_timed_out(test_t* test) {
-    SAH_TRACE_WARNING("Custom test '%s' timed out on verification", test->name);
+    SAH_TRACEZ_WARNING(ME, "Custom test '%s' timed out on verification", test->name);
 
     amxp_slot_connect(amxp_subproc_get_sigmngr(test->process), "stop", NULL, NULL, NULL);
     amxp_subproc_kill(test->process, SIGKILL);

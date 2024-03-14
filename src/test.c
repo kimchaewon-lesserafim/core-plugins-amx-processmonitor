@@ -129,7 +129,7 @@ static void pm_set_fail_actions_param(amxd_object_t* object, uint32_t cnt, amxc_
     amxd_trans_set_value(uint32_t, &trans, "NumFailActions", cnt);
     amxd_trans_set_value(amxc_ts_t, &trans, "LastFailAction", &ts_now);
     if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
-        SAH_TRACE_ERROR("Transaction failed");
+        SAH_TRACEZ_ERROR(ME, "Transaction failed");
     }
     amxd_trans_clean(&trans);
 }
@@ -144,7 +144,7 @@ static void pm_execute_action(test_t* test, bool too_often) {
 
     action = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "FailAction"));
     if(action == NULL) {
-        SAH_TRACE_ERROR("No action defined - should not happen!");
+        SAH_TRACEZ_ERROR(ME, "No action defined - should not happen!");
         return;
     }
 
@@ -153,37 +153,37 @@ static void pm_execute_action(test_t* test, bool too_often) {
     if(strcmp(action, "REBOOT") == 0) {
         max = amxd_object_get_value(uint32_t, test->pm->object, "MaxReboots", NULL);
         if(num >= max) {
-            SAH_TRACE_ERROR("The test failure should trigger a reboot, but this test has caused too many reboots! (%u >= %u)", num, max);
+            SAH_TRACEZ_ERROR(ME, "The test failure should trigger a reboot, but this test has caused too many reboots! (%u >= %u)", num, max);
         } else {
-            SAH_TRACE_WARNING("Executing reboot");
+            SAH_TRACEZ_WARNING(ME, "Executing reboot");
             pm_set_fail_actions_param(test->object, num + 1, ts_now);
             snprintf(reason, sizeof(reason), "Test '%s' failed %s", test->name, too_often ? "too often" : "for too long");
             pm_perform_reboot(test->pm, reason, ts_now);
         }
     } else if(strcmp(action, "NO_ACTION") == 0) {
-        SAH_TRACE_WARNING("%s: NO_ACTION", test->name);
+        SAH_TRACEZ_WARNING(ME, "%s: NO_ACTION", test->name);
         pm_set_fail_actions_param(test->object, num + 1, ts_now);
         test->fail_action_executed = true;
         // dont trigger a save as a hack for sysbus monitoring
         // assume reboot if sysbus dies
     } else if(strcmp(action, "RESTART") == 0) {
         if(amxp_subproc_is_running(test->fail_process)) {
-            SAH_TRACE_WARNING("Should execute action '%s' but the previous iteration is still running", action);
+            SAH_TRACEZ_WARNING(ME, "Should execute action '%s' but the previous iteration is still running", action);
         } else {
             char cmd[255];
             snprintf(cmd, 255, "/etc/init.d/%s restart", test->name);
-            SAH_TRACE_WARNING("Executing fail action: '%s'", cmd);
+            SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", cmd);
             pm_set_fail_actions_param(test->object, num + 1, ts_now);
             amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", cmd, NULL);
             test->fail_action_executed = true;
         }
     } else {
         if(amxp_subproc_is_running(test->fail_process)) {
-            SAH_TRACE_WARNING("Should execute action '%s' but the previous iteration is still running", action);
+            SAH_TRACEZ_WARNING(ME, "Should execute action '%s' but the previous iteration is still running", action);
         } else {
             char cmd[255];
             snprintf(cmd, 255, "%s%s fail", SCRIPT_DIR, test->name);
-            SAH_TRACE_WARNING("Executing fail action: '%s'", cmd);
+            SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", cmd);
             pm_set_fail_actions_param(test->object, num + 1, ts_now);
             amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", cmd, NULL);
             test->fail_action_executed = true;
@@ -198,7 +198,7 @@ static void pm_check_test(test_t* test) {
     time_t failed_since;
 
     if(test == NULL) {
-        SAH_TRACE_ERROR("test is null");
+        SAH_TRACEZ_ERROR(ME, "test is null");
         return;
     }
 
@@ -206,14 +206,14 @@ static void pm_check_test(test_t* test) {
         return;
     }
 
-    SAH_TRACE_INFO("Checking test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Checking test '%s'", test->name);
 
     max_fail_num = amxd_object_get_value(int32_t, test->object, "MaxFailNum", NULL);
     max_fail_duration = amxd_object_get_value(int32_t, test->object, "MaxFailDuration", NULL);
 
     if(max_fail_num >= 0) {
         if((int) amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) >= max_fail_num) {
-            SAH_TRACE_WARNING("Test '%s' failed too often, executing action", test->name);
+            SAH_TRACEZ_WARNING(ME, "Test '%s' failed too often, executing action", test->name);
             pm_execute_action(test, true);
             return;
         }
@@ -226,7 +226,7 @@ static void pm_check_test(test_t* test) {
         failed_since = timegm(&tm_failed_since);
 
         if(now >= failed_since + max_fail_duration) {
-            SAH_TRACE_WARNING("Test '%s' failed for too long, executing action", test->name);
+            SAH_TRACEZ_WARNING(ME, "Test '%s' failed for too long, executing action", test->name);
             pm_execute_action(test, false);
         }
     }
@@ -237,7 +237,7 @@ static void pm_test_timed_out(UNUSED amxp_timer_t* timer, void* userdata) {
     test_t* test = (test_t*) userdata;
 
     if(test == NULL) {
-        SAH_TRACE_ERROR("Test timed out but no userdata provided");
+        SAH_TRACEZ_ERROR(ME, "Test timed out but no userdata provided");
         return;
     }
 
@@ -250,39 +250,21 @@ static bool pm_check_config_validity(test_t* test, bool script_exists, char* scr
     bool valid_conf = false;
     (void) script;
 
-    if((test->max_fail_num < 0) && (test->max_fail_duration < 0)) {
-        SAH_TRACE_ERROR("MaxFailNum or MaxFailDuration should be defined");
-        goto invalid;
-    }
-
-    if(test->type == PM_TEST_TYPE_INVALID) {
-        SAH_TRACE_ERROR("The Type is invalid");
-        goto invalid;
-    }
+    when_true_trace((test->max_fail_num < 0) && (test->max_fail_duration < 0), invalid, ERROR, "MaxFailNum or MaxFailDuration should be defined");
+    when_true_trace(test->type == PM_TEST_TYPE_INVALID, invalid, ERROR, "The type is invalid");
 
     if(test->type != PM_TEST_TYPE_CUSTOM) {
-        if((test->subject == NULL) || (test->subject[0] == '\0')) {
-            SAH_TRACE_ERROR("The Subject is empty");
-            goto invalid;
-        }
-    } else if(!script_exists) {
-        SAH_TRACE_ERROR("The script '%s' does not exist", script);
-        goto invalid;
+        when_true_trace((test->subject == NULL) || (test->subject[0] == '\0'), invalid, ERROR, "The Subject is empty");
+    } else {
+        when_false_trace(script_exists, invalid, ERROR, "The script '%s' does not exist", script);
     }
 
-    if(((test->fail_action == NULL) ||
-        ((strcmp(test->fail_action, "REBOOT") != 0) &&
-         (strcmp(test->fail_action, "NO_ACTION") != 0) &&
-         (strcmp(test->fail_action, "RESTART") != 0)))
-       && !script_exists) {
-        SAH_TRACE_ERROR("The script '%s' does not exist", script);
-        goto invalid;
-    }
-
-    if((test->funcs->validate != NULL) && !test->funcs->validate(test)) {
-        SAH_TRACE_ERROR("The validate function is not defined");
-        goto invalid;
-    }
+    when_true_trace(((test->fail_action == NULL) ||
+                     ((strcmp(test->fail_action, "REBOOT") != 0) &&
+                      (strcmp(test->fail_action, "NO_ACTION") != 0) &&
+                      (strcmp(test->fail_action, "RESTART") != 0)))
+                    && !script_exists, invalid, ERROR, "The script '%s' does not exist", script);
+    when_true_trace((test->funcs->validate != NULL) && !test->funcs->validate(test), invalid, ERROR, "The validate function is not defined");
     valid_conf = true;
 invalid:
     test->valid_conf = valid_conf;
@@ -297,7 +279,7 @@ static void pm_validate_test(test_t* test) {
     amxd_trans_t trans;
 
     if(test == NULL) {
-        SAH_TRACE_ERROR("test is null");
+        SAH_TRACEZ_ERROR(ME, "test is null");
         return;
     }
 
@@ -318,7 +300,7 @@ static void pm_validate_test(test_t* test) {
     amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
 
     if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
-        SAH_TRACE_ERROR("Transaction failed");
+        SAH_TRACEZ_ERROR(ME, "Transaction failed");
     }
 
     pm_handle_test_update(test->pm, test);
@@ -329,18 +311,18 @@ static test_t* pm_create_test(processmonitor_t* pm, amxd_object_t* object) {
     test_t* test = calloc(1, sizeof(test_t));
 
     if(test == NULL) {
-        SAH_TRACE_ERROR("Unable to create Test data structure");
+        SAH_TRACEZ_ERROR(ME, "Unable to create Test data structure");
         return NULL;
     }
 
     if(amxp_subproc_new(&(test->fail_process)) != 0) {
-        SAH_TRACE_ERROR("Unable to create Process information for FailAction");
+        SAH_TRACEZ_ERROR(ME, "Unable to create Process information for FailAction");
         free(test);
         return NULL;
     }
 
     if(amxp_timer_new(&(test->timer_check), pm_test_timed_out, test) != 0) {
-        SAH_TRACE_ERROR("Unable to create Test Check timer");
+        SAH_TRACEZ_ERROR(ME, "Unable to create Test Check timer");
         amxp_subproc_delete(&(test->fail_process));
         free(test);
         return NULL;
@@ -371,7 +353,7 @@ void pm_release_test(test_t* test) {
     if(amxp_subproc_is_running(test->fail_process)) {
         amxp_subproc_kill(test->fail_process, SIGKILL);
         if(amxp_subproc_wait(test->fail_process, 2000) != 0) {
-            SAH_TRACE_WARNING("Failed to kill FailAction process for test '%s'", test->name);
+            SAH_TRACEZ_WARNING(ME, "Failed to kill FailAction process for test '%s'", test->name);
         }
     }
     amxp_subproc_delete(&(test->fail_process));
@@ -427,7 +409,7 @@ bool pm_check_if_perform_test(test_t* test) {
        (test->test_interval > 0) &&
        ((unsigned int) test->test_interval != test->current_test_interval) &&
        (difftime(now, successful_since) >= test->test_reset_interval)) {
-        SAH_TRACE_INFO("check for reset");
+        SAH_TRACEZ_INFO(ME, "check for reset");
         perform_positive_test = true;
     }
 
@@ -445,10 +427,10 @@ bool pm_check_if_perform_test(test_t* test) {
 }
 
 void pm_perform_test(test_t* test) {
-    SAH_TRACE_INFO("Performing test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Performing test '%s'", test->name);
 
     if(test->active) {
-        SAH_TRACE_WARNING("Test '%s' still active", test->name);
+        SAH_TRACEZ_WARNING(ME, "Test '%s' still active", test->name);
         return;
     }
 
@@ -500,7 +482,7 @@ static void pm_update_test_status(test_t* test, const char* health, time_t tt, a
            (test->current_test_interval != (unsigned int) test->test_interval) &&
            (difftime(tt, successful_since) >= test->test_reset_interval)) {
             // reset test interval
-            SAH_TRACE_INFO("'%s' reset test interval", test->name);
+            SAH_TRACEZ_INFO(ME, "'%s' reset test interval", test->name);
             test->current_test_interval = test->test_interval;
             amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
         }
@@ -524,7 +506,7 @@ static void pm_update_test_status(test_t* test, const char* health, time_t tt, a
         pm_check_test(test);
     }
     if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
-        SAH_TRACE_ERROR("Transaction failed");
+        SAH_TRACEZ_ERROR(ME, "Transaction failed");
     }
     amxd_trans_clean(&trans);
 }
@@ -538,20 +520,20 @@ void pm_handle_result(test_t* test) {
     amxd_trans_t trans;
 
     if(test == NULL) {
-        SAH_TRACE_ERROR("test is null");
+        SAH_TRACEZ_ERROR(ME, "test is null");
         return;
     }
 
-    SAH_TRACE_WARNING("Test[%s]: %s", test->name, test->has_result ? (test->result ? "is OK" : "is NOK") : "No Result");
+    SAH_TRACEZ_INFO(ME, "Test[%s]: %s", test->name, test->has_result ? (test->result ? "is OK" : "is NOK") : "No Result");
 
     if(!test->active || !test->has_result) {
-        SAH_TRACE_WARNING("Test '%s' not active or no result", test->name);
+        SAH_TRACEZ_WARNING(ME, "Test '%s' not active or no result", test->name);
         return;
     }
     test->active = false;
 
     if(test->only_check_positive && !test->result) {
-        SAH_TRACE_INFO("'%s': only positive tests will be processed", test->name);
+        SAH_TRACEZ_INFO(ME, "'%s': only positive tests will be processed", test->name);
         return;
     }
 
@@ -564,7 +546,7 @@ void pm_handle_result(test_t* test) {
     amxc_ts_from_tm(&now_converted, &now);
     amxd_trans_set_value(amxc_ts_t, &trans, "LastCheck", &now_converted);
     if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
-        SAH_TRACE_ERROR("Transaction failed");
+        SAH_TRACEZ_ERROR(ME, "Transaction failed");
     }
 
     test->last_check = now_converted;
@@ -577,7 +559,7 @@ void pm_handle_result(test_t* test) {
 void _pm_test_added(UNUSED const char* const sig_name,
                     const amxc_var_t* const data,
                     UNUSED void* const priv) {
-    SAH_TRACE_IN();
+    SAH_TRACEZ_IN(ME);
     processmonitor_t* pm = pm_get_process_monitor();
     test_t* test = NULL;
     amxd_object_t* object = amxd_dm_signal_get_object(get_dm(), data);
@@ -587,9 +569,7 @@ void _pm_test_added(UNUSED const char* const sig_name,
     test_instance_object = amxd_object_get_instance(object, NULL, GET_UINT32(data, "index"));
 
     test = pm_create_test(pm, test_instance_object);
-    if(test == NULL) {
-        goto exit;
-    }
+    when_null(test, exit);
 
     pm_update_int32_value(&test->type, pm_str2type(amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Type"))));
     pm_update_char_value(&test->subject, amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Subject")));
@@ -624,7 +604,7 @@ void _pm_test_added(UNUSED const char* const sig_name,
     pm_validate_test(test);
 
 exit:
-    SAH_TRACE_OUT();
+    SAH_TRACEZ_OUT(ME);
     return;
 }
 
@@ -668,7 +648,7 @@ static void pm_reload_test(test_t* test, int old_type) {
 void _pm_test_changed(UNUSED const char* const sig_name,
                       const amxc_var_t* const data,
                       UNUSED void* const priv) {
-    SAH_TRACE_IN();
+    SAH_TRACEZ_IN(ME);
     bool changed = false;
     int old_type = 0;
     test_t* test = NULL;
@@ -681,10 +661,8 @@ void _pm_test_changed(UNUSED const char* const sig_name,
     if(test == NULL) {
         processmonitor_t* pm = pm_get_process_monitor();
         test = pm_create_test(pm, object);
-        if(test == NULL) {
-            goto exit;
-        }
-        SAH_TRACE_INFO("Test created");
+        when_null(test, exit);
+        SAH_TRACEZ_INFO(ME, "Test created");
     }
 
     old_type = test->type;
@@ -702,7 +680,7 @@ void _pm_test_changed(UNUSED const char* const sig_name,
     }
 
 exit:
-    SAH_TRACE_OUT();
+    SAH_TRACEZ_OUT(ME);
     return;
 }
 
@@ -712,7 +690,7 @@ amxd_status_t _pm_delete_test(amxd_object_t* object,
                               const amxc_var_t* const args,
                               amxc_var_t* const retval,
                               void* priv) {
-    SAH_TRACE_IN();
+    SAH_TRACEZ_IN(ME);
     amxd_status_t status = amxd_status_ok;
     test_t* test = NULL;
 
@@ -724,7 +702,7 @@ amxd_status_t _pm_delete_test(amxd_object_t* object,
     pm_release_test(test);
     status = amxd_action_object_del_inst(object, param, reason, args, retval, priv);
 exit:
-    SAH_TRACE_OUT();
+    SAH_TRACEZ_OUT(ME);
     return status;
 }
 

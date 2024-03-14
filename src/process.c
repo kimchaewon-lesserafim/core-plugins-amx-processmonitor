@@ -64,7 +64,7 @@
 
 static bool pm_test_pid(test_t* test) {
     if(!test->pid->have_pid) {
-        SAH_TRACE_WARNING("Programming error: no PID provided");
+        SAH_TRACEZ_WARNING(ME, "Programming error: no PID provided");
         return false;
     }
 
@@ -77,9 +77,9 @@ static bool pm_test_pid(test_t* test) {
     }
 
     if(errno == ESRCH) {
-        SAH_TRACE_WARNING("No process with PID %d exists", test->pid->pid);
+        SAH_TRACEZ_WARNING(ME, "No process with PID %d exists", test->pid->pid);
     } else {
-        SAH_TRACE_WARNING("Unable to check PID %d: %s", test->pid->pid, strerror(errno));
+        SAH_TRACEZ_WARNING(ME, "Unable to check PID %d: %s", test->pid->pid, strerror(errno));
     }
 
     return false;
@@ -92,7 +92,7 @@ static bool pm_has_pid_from_file(test_t* test) {
     fin = fopen(test->subject, "r");
     if(fin != NULL) {
         if((fscanf(fin, "%d", &pid) == 1) && (pid >= 1)) {
-            SAH_TRACE_INFO("Got PID '%d' from file '%s' for process test '%s'", pid, test->subject, test->name);
+            SAH_TRACEZ_INFO(ME, "Got PID '%d' from file '%s' for process test '%s'", pid, test->subject, test->name);
             test->pid->have_pid = true;
             test->pid->pid = pid;
         }
@@ -110,7 +110,7 @@ static bool pm_has_pid_from_text(test_t* test) {
     errno = 0;
     pid = strtol(test->subject, &endptr, 10);
     if((*endptr == '\0') && (errno == 0) && (pid >= 1)) {
-        SAH_TRACE_INFO("Got PID '%ld' from text '%s' for process test '%s'", pid, test->subject, test->name);
+        SAH_TRACEZ_INFO(ME, "Got PID '%ld' from text '%s' for process test '%s'", pid, test->subject, test->name);
         test->pid->have_pid = true;
         test->pid->pid = pid;
     }
@@ -129,16 +129,16 @@ static bool pm_has_pid(test_t* test) {
 }
 
 static bool pm_process_provide(test_t* test) {
-    SAH_TRACE_INFO("Providing environment for process test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Providing environment for process test '%s'", test->name);
 
     if(test->pid != NULL) {
-        SAH_TRACE_ERROR("Programming error - providing process test while something is already provided");
+        SAH_TRACEZ_ERROR(ME, "Programming error - providing process test while something is already provided");
         return false;
     }
 
     test->pid = calloc(1, sizeof(test_pid_t));
     if(test->pid == NULL) {
-        SAH_TRACE_ERROR("Failed to allocate pid structure for process test '%s'", test->name);
+        SAH_TRACEZ_ERROR(ME, "Failed to allocate pid structure for process test '%s'", test->name);
         return false;
     }
 
@@ -146,31 +146,31 @@ static bool pm_process_provide(test_t* test) {
 }
 
 static void pm_process_release(test_t* test) {
-    SAH_TRACE_INFO("Releasing environment for process test '%s'", test->name);
+    SAH_TRACEZ_INFO(ME, "Releasing environment for process test '%s'", test->name);
 
     free(test->pid);
     test->pid = NULL;
 }
 
 static bool pm_process_perform(test_t* test) {
-    SAH_TRACE_NOTICE("Verifying process test '%s', PID is '%s'", test->name, test->subject);
+    SAH_TRACEZ_NOTICE(ME, "Verifying process test '%s', PID is '%s'", test->name, test->subject);
 
     if(test->pid == NULL) {
-        SAH_TRACE_ERROR("Environment is not ok to perform test");
+        SAH_TRACEZ_ERROR(ME, "Environment is not ok to perform test");
         return false;
     }
 
     if(!pm_has_pid(test)) {
-        SAH_TRACE_WARNING("Unable to retrieve PID value for process test '%s'", test->name);
+        SAH_TRACEZ_WARNING(ME, "Unable to retrieve PID value for process test '%s'", test->name);
         return false;
     }
 
     test->has_result = true;
     if(!pm_test_pid(test)) {
-        SAH_TRACE_WARNING("Process test '%s' (PID=%d) failed verification", test->name, test->pid->pid);
+        SAH_TRACEZ_WARNING(ME, "Process test '%s' (PID=%d) failed verification", test->name, test->pid->pid);
         test->result = false;
     } else {
-        SAH_TRACE_INFO("Process test '%s' (PID=%d) verified to be OK", test->name, test->pid->pid);
+        SAH_TRACEZ_INFO(ME, "Process test '%s' (PID=%d) verified to be OK", test->name, test->pid->pid);
         test->result = true;
     }
 

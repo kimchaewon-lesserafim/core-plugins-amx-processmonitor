@@ -1,3 +1,9 @@
+amx-processmonitor (0.1.9) unstable; urgency=medium
+
+  * Wrong trace level
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 14 Mar 2024 18:54:40 +0000
+
 amx-processmonitor (0.1.8) unstable; urgency=medium
 
   * Do not restart the firewall in case it stops working

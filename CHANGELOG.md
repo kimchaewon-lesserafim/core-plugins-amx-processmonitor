@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.0 - 2024-03-20(08:59:22 +0000)
+
+### New
+
+- Set correct reboot reason in case of reboot due to ProcessMonitor
+
 ## Release v0.1.9 - 2024-03-14(18:54:40 +0000)
 
 ### Fixes

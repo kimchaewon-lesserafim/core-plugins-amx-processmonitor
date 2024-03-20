@@ -70,11 +70,28 @@ amxo_parser_t* processmonitor_get_parser(void) {
     return processmonitor.parser;
 }
 
-static void fixme_reboot(UNUSED const char* reason) {
-// FIXME: implement once a reboot api with reason is provided
-    SAH_TRACEZ_IN(ME);
-    SAH_TRACEZ_WARNING(ME, "reboot [reason:%s]", reason);
-    SAH_TRACEZ_OUT(ME);
+static void pm_reboot(const char* reason) {
+    amxb_bus_ctx_t* bus_ctx = NULL;
+    amxc_var_t args;
+    amxc_var_t ret;
+    int rv = -1;
+
+    amxc_var_init(&args);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+    amxc_var_init(&ret);
+
+    bus_ctx = amxb_be_who_has("Device.");
+    when_null_trace(bus_ctx, exit, ERROR, "Failed to get the context bus.");
+
+    amxc_var_add_key(cstring_t, &args, "Cause", "LocalReboot");
+    amxc_var_add_key(cstring_t, &args, "Reason", reason);
+    rv = amxb_call(bus_ctx, "Device.", "Reboot", &args, &ret, 5);
+    when_failed_trace(rv, exit, ERROR, "Failed to call Device.Reboot() for object: %d", rv);
+
+exit:
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
+    return;
 }
 
 static void pm_do_reboot_debug(processmonitor_t* pm) {
@@ -88,7 +105,7 @@ static void pm_do_reboot_debug(processmonitor_t* pm) {
     if(!stat(PM_DEBUG_INFORMATION_FILE, &statbuf)) {
         SAH_TRACEZ_ERROR(ME, "Debug information is in, executing NMC reboot.");
 
-        fixme_reboot("Process Monitor");
+        pm_reboot("ProcessMonitor");
         pm->reboot_stage = PM_REBOOT_STAGE_NMC;
         amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
 
@@ -96,7 +113,7 @@ static void pm_do_reboot_debug(processmonitor_t* pm) {
     } else if(now >= timegm(&reboot_start) + PM_GET_DEBUG_MAX_TIMEOUT) {
         SAH_TRACEZ_ERROR(ME, "Debug information not yet in after %d seconds, executing NMC reboot.", PM_GET_DEBUG_MAX_TIMEOUT);
 
-        fixme_reboot("Process Monitor");
+        pm_reboot("ProcessMonitor");
         pm->reboot_stage = PM_REBOOT_STAGE_NMC;
         amxp_timer_start(pm->reboot, PM_REBOOT_STAGE_TIMEOUT);
 

@@ -198,12 +198,7 @@ amxd_status_t _pm_delete_test(amxd_object_t* object,
                               const amxc_var_t* const args,
                               amxc_var_t* const retval,
                               void* priv);
-amxd_status_t _pm_cleanup_test(amxd_object_t* object,
-                               UNUSED amxd_param_t* param,
-                               amxd_action_t reason,
-                               UNUSED const amxc_var_t* const args,
-                               UNUSED amxc_var_t* const retval,
-                               UNUSED void* priv);
+
 void _pm_test_added(UNUSED const char* const sig_name,
                     const amxc_var_t* const data,
                     UNUSED void* const priv);

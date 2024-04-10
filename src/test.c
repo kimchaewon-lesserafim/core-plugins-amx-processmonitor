@@ -373,6 +373,7 @@ void pm_release_test(test_t* test) {
     free(test->subject);
     free(test->fail_action);
     free(test);
+    test = NULL;
 
 exit:
     return;
@@ -692,35 +693,22 @@ amxd_status_t _pm_delete_test(amxd_object_t* object,
                               void* priv) {
     SAH_TRACEZ_IN(ME);
     amxd_status_t status = amxd_status_ok;
-    test_t* test = NULL;
+    amxd_object_t* instance = NULL;
 
     if(reason != action_object_del_inst) {
         status = amxd_status_function_not_implemented;
         goto exit;
     }
-    test = object->priv;
-    pm_release_test(test);
+
+    when_false(amxc_var_type_of(args) == AMXC_VAR_ID_HTABLE, exit);
+    when_null(GET_ARG(args, "index"), exit);
+    instance = amxd_object_get_instance(object, NULL, GET_UINT32(args, "index"));
+
+    pm_release_test((test_t*) instance->priv);
+
     status = amxd_action_object_del_inst(object, param, reason, args, retval, priv);
+
 exit:
     SAH_TRACEZ_OUT(ME);
-    return status;
-}
-
-amxd_status_t _pm_cleanup_test(amxd_object_t* object,
-                               UNUSED amxd_param_t* param,
-                               amxd_action_t reason,
-                               UNUSED const amxc_var_t* const args,
-                               UNUSED amxc_var_t* const retval,
-                               UNUSED void* priv) {
-    amxd_status_t status = amxd_status_ok;
-
-    if(reason != action_object_destroy) {
-        status = amxd_status_function_not_implemented;
-        goto exit;
-    }
-
-    object->priv = NULL;
-
-exit:
     return status;
 }

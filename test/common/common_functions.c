@@ -95,8 +95,6 @@ void resolver_add_all_functions(void) {
                                             AMXO_FUNC(_pm_test_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_delete_test",
                                             AMXO_FUNC(_pm_delete_test)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_cleanup_test",
-                                            AMXO_FUNC(_pm_cleanup_test)), 0);
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "matches_regexp",
                                             AMXO_FUNC(_matches_regexp)), 0);
 }

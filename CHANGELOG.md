@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.1 - 2024-04-10(07:18:00 +0000)
+
+### Fixes
+
+- [amx-processmonitor] Crash when removing a test instance
+
 ## Release v0.2.0 - 2024-03-20(08:59:22 +0000)
 
 ### New

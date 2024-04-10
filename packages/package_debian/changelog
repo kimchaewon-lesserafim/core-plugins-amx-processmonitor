@@ -1,3 +1,9 @@
+amx-processmonitor (0.2.1) unstable; urgency=medium
+
+  * [amx-processmonitor] Crash when removing a test instance
+
+ -- SAH bot <sahbot@softathome.com>  Wed, 10 Apr 2024 07:18:01 +0000
+
 amx-processmonitor (0.2.0) unstable; urgency=medium
 
   * Set correct reboot reason in case of reboot due to ProcessMonitor

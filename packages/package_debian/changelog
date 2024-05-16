@@ -1,3 +1,9 @@
+amx-processmonitor (0.2.2) unstable; urgency=medium
+
+  * Make amxb timeouts configurable
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 16 May 2024 13:40:53 +0000
+
 amx-processmonitor (0.2.1) unstable; urgency=medium
 
   * [amx-processmonitor] Crash when removing a test instance

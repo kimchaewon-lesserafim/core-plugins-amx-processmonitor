@@ -1,5 +1,6 @@
 %define {
     %persistent object ProcessMonitor {
+        on event "dm:object-changed" call pm_changed;
         /**
          * The duration between the execution of the same test in seconds.
          * @version 1.0
@@ -49,6 +50,7 @@
         %persistent object Test[] {
             counted with NumberOfTest;
             on event "dm:instance-added" call pm_test_added;
+            on event "dm:instance-removed" call pm_test_removed;
             on event "dm:object-changed" call pm_test_changed;
             on action del-inst call pm_delete_test;
             /**

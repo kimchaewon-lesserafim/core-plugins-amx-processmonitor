@@ -136,7 +136,7 @@ struct test_t {
     };
     struct test_functions_t* funcs;
     amxp_timer_t* timer_check;
-    int test_interval;
+    unsigned int test_interval;
     unsigned int test_interval_multiplier;
     unsigned int current_test_interval;
     int test_reset_interval;
@@ -202,9 +202,15 @@ amxd_status_t _pm_delete_test(amxd_object_t* object,
 void _pm_test_added(UNUSED const char* const sig_name,
                     const amxc_var_t* const data,
                     UNUSED void* const priv);
+void _pm_test_removed(UNUSED const char* const sig_name,
+                      const amxc_var_t* const data,
+                      UNUSED void* const priv);
 void _pm_test_changed(UNUSED const char* const sig_name,
                       const amxc_var_t* const data,
                       UNUSED void* const priv);
+void _pm_changed(UNUSED const char* const sig_name,
+                 const amxc_var_t* const data,
+                 UNUSED void* const priv);
 
 /* test.c */
 void pm_release_test(test_t* test);

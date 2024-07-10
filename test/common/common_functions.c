@@ -85,12 +85,16 @@ static int _matches_regexp(void) {
 void resolver_add_all_functions(void) {
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "reset",
                                             AMXO_FUNC(_reset)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_changed",
+                                            AMXO_FUNC(_pm_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_write_cycle_duration",
                                             AMXO_FUNC(_pm_write_cycle_duration)), 0);
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_read_test_interval",
                                             AMXO_FUNC(_pm_read_test_interval)), 0);
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_test_changed",
                                             AMXO_FUNC(_pm_test_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_test_removed",
+                                            AMXO_FUNC(_pm_test_removed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_test_added",
                                             AMXO_FUNC(_pm_test_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(test_setup_parser(), "pm_delete_test",

@@ -59,6 +59,7 @@
 #include <time.h>
 #include <signal.h>
 #include <sys/stat.h>
+#include <math.h>
 
 #include "processmonitor.h"
 
@@ -66,7 +67,18 @@
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 
+#ifndef MAX
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#endif
+
 static test_functions_t empty_funcs;
+
+static void update_current_test_interval(test_t* test) {
+    unsigned int default_test_interval = 0;
+
+    default_test_interval = test->pm->test_interval * test->pm->num_valid_tests;
+    test->current_test_interval = MAX(test->test_interval, default_test_interval) * pow(test->test_interval_multiplier, test->num_failed);
+}
 
 static int pm_str2type(const char* type) {
     if(type == NULL) {
@@ -296,7 +308,8 @@ static void pm_validate_test(test_t* test) {
         amxd_trans_set_value(cstring_t, &trans, "Health", "Awaiting check");
     }
 
-    test->current_test_interval = test->test_interval > 0 ? test->test_interval : 0;
+    update_current_test_interval(test);
+
     amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
 
     if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
@@ -305,6 +318,13 @@ static void pm_validate_test(test_t* test) {
 
     pm_handle_test_update(test->pm, test);
     amxd_trans_clean(&trans);
+}
+
+static void pm_validate_tests(amxc_llist_t* tests) {
+    amxc_llist_for_each(lit, tests) {
+        test_t* temp_test = amxc_llist_it_get_data(lit, test_t, it);
+        pm_validate_test(temp_test);
+    }
 }
 
 static test_t* pm_create_test(processmonitor_t* pm, amxd_object_t* object) {
@@ -405,10 +425,9 @@ bool pm_check_if_perform_test(test_t* test) {
     if(test->fail_action_executed && !amxp_subproc_is_running(test->fail_process)) {
         perform_positive_test = true;
     }
+
     // check if the test_interval should be reset
     if(test->result &&
-       (test->test_interval > 0) &&
-       ((unsigned int) test->test_interval != test->current_test_interval) &&
        (difftime(now, successful_since) >= test->test_reset_interval)) {
         SAH_TRACEZ_INFO(ME, "check for reset");
         perform_positive_test = true;
@@ -457,7 +476,7 @@ void pm_perform_test(test_t* test) {
     }
 }
 
-static void pm_update_test_status(test_t* test, const char* health, time_t tt, amxc_ts_t empty_converted, amxc_ts_t now_converted) {
+static void pm_update_test_status(test_t* test, const char* health, amxc_ts_t empty_converted, amxc_ts_t now_converted) {
     amxd_trans_t trans;
 
     amxd_trans_init(&trans);
@@ -467,6 +486,8 @@ static void pm_update_test_status(test_t* test, const char* health, time_t tt, a
     if(test->result) {
         time_t successful_since;
         struct tm tm_successful_since;
+        time_t now;
+        struct tm tm_now;
         if((health == NULL) || strcmp(health, "Good")) {
             amxd_trans_set_value(cstring_t, &trans, "Health", "Good");
             amxd_trans_set_value(amxc_ts_t, &trans, "SuccessfulSince", &now_converted);
@@ -476,15 +497,20 @@ static void pm_update_test_status(test_t* test, const char* health, time_t tt, a
         }
         amxd_trans_set_value(amxc_ts_t, &trans, "LastSuccess", &now_converted);
         amxd_trans_set_value(uint32_t, &trans, "NumFailed", 0);
+        test->num_failed = 0;
+
+        amxd_trans_set_value(uint32_t, &trans, "NumFailActions", 0);
 
         amxc_ts_to_tm_utc(&test->successful_since, &tm_successful_since);
         successful_since = timegm(&tm_successful_since);
-        if((test->test_interval > 0) &&
-           (test->current_test_interval != (unsigned int) test->test_interval) &&
-           (difftime(tt, successful_since) >= test->test_reset_interval)) {
+
+        amxc_ts_to_tm_utc(&now_converted, &tm_now);
+        now = timegm(&tm_now);
+
+        if(difftime(now, successful_since) >= test->test_reset_interval) {
             // reset test interval
             SAH_TRACEZ_INFO(ME, "'%s' reset test interval", test->name);
-            test->current_test_interval = test->test_interval;
+            update_current_test_interval(test);
             amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
         }
     } else {
@@ -495,10 +521,11 @@ static void pm_update_test_status(test_t* test, const char* health, time_t tt, a
             test->failed_since = now_converted;
             test->successful_since = empty_converted;
         }
+        test->num_failed++;
         amxd_trans_set_value(uint32_t, &trans, "NumFailed", amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) + 1);
 
         // update test interval
-        test->current_test_interval = test->current_test_interval * test->test_interval_multiplier;
+        test->current_test_interval = test->current_test_interval * pow(test->test_interval_multiplier, test->num_failed);
         if(test->max_fail_duration > 0) {
             test->current_test_interval = MIN(test->current_test_interval, (unsigned int) test->max_fail_duration);
         }
@@ -514,8 +541,6 @@ static void pm_update_test_status(test_t* test, const char* health, time_t tt, a
 
 void pm_handle_result(test_t* test) {
     const char* health = NULL;
-    time_t tt;
-    struct tm now;
     amxc_ts_t empty_converted = {0, 0, 0};
     amxc_ts_t now_converted = {0, 0, 0};
     amxd_trans_t trans;
@@ -542,9 +567,8 @@ void pm_handle_result(test_t* test) {
     amxd_trans_select_object(&trans, test->object);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
 
-    time(&tt);
-    gmtime_r(&tt, &now);
-    amxc_ts_from_tm(&now_converted, &now);
+    amxc_ts_now(&now_converted);
+
     amxd_trans_set_value(amxc_ts_t, &trans, "LastCheck", &now_converted);
     if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
         SAH_TRACEZ_ERROR(ME, "Transaction failed");
@@ -552,7 +576,7 @@ void pm_handle_result(test_t* test) {
 
     test->last_check = now_converted;
     health = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Health"));
-    pm_update_test_status(test, health, tt, empty_converted, now_converted);
+    pm_update_test_status(test, health, empty_converted, now_converted);
 
     amxd_trans_clean(&trans);
 }
@@ -577,7 +601,7 @@ void _pm_test_added(UNUSED const char* const sig_name,
     pm_update_int32_value(&test->max_fail_num, amxd_object_get_value(int32_t, test->object, "MaxFailNum", NULL));
     pm_update_int32_value(&test->max_fail_duration, amxd_object_get_value(int32_t, test->object, "MaxFailDuration", NULL));
     pm_update_char_value(&test->fail_action, amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "FailAction")));
-    pm_update_int32_value(&test->test_interval, amxd_object_get_value(int32_t, test->object, "TestInterval", NULL));
+    pm_update_uint32_value(&test->test_interval, amxd_object_get_value(int32_t, test->object, "TestInterval", NULL));
     pm_update_uint32_value(&test->test_interval_multiplier, amxd_object_get_value(uint32_t, test->object, "TestIntervalMultiplier", NULL));
     pm_update_int32_value(&test->test_reset_interval, amxd_object_get_value(int32_t, test->object, "TestResetInterval", NULL));
 
@@ -603,6 +627,7 @@ void _pm_test_added(UNUSED const char* const sig_name,
     }
 
     pm_validate_test(test);
+    pm_validate_tests(&(test->pm->tests));
 
 exit:
     SAH_TRACEZ_OUT(ME);
@@ -672,7 +697,7 @@ void _pm_test_changed(UNUSED const char* const sig_name,
     changed |= pm_update_int32_value(&test->max_fail_num, amxd_object_get_value(int32_t, test->object, "MaxFailNum", NULL));
     changed |= pm_update_int32_value(&test->max_fail_duration, amxd_object_get_value(int32_t, test->object, "MaxFailDuration", NULL));
     changed |= pm_update_char_value(&test->fail_action, amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "FailAction")));
-    changed |= pm_update_int32_value(&test->test_interval, amxd_object_get_value(int32_t, test->object, "TestInterval", NULL));
+    changed |= pm_update_uint32_value(&test->test_interval, amxd_object_get_value(int32_t, test->object, "TestInterval", NULL));
     changed |= pm_update_uint32_value(&test->test_interval_multiplier, amxd_object_get_value(uint32_t, test->object, "TestIntervalMultiplier", NULL));
     changed |= pm_update_int32_value(&test->test_reset_interval, amxd_object_get_value(int32_t, test->object, "TestResetInterval", NULL));
 
@@ -681,6 +706,30 @@ void _pm_test_changed(UNUSED const char* const sig_name,
     }
 
 exit:
+    SAH_TRACEZ_OUT(ME);
+    return;
+}
+
+void _pm_test_removed(UNUSED const char* const sig_name,
+                      UNUSED const amxc_var_t* const data,
+                      UNUSED void* const priv) {
+    SAH_TRACEZ_IN(ME);
+
+    processmonitor_t* pm = pm_get_process_monitor();
+    pm_validate_tests(&(pm->tests));
+
+    SAH_TRACEZ_OUT(ME);
+    return;
+}
+
+void _pm_changed(UNUSED const char* const sig_name,
+                 UNUSED const amxc_var_t* const data,
+                 UNUSED void* const priv) {
+    SAH_TRACEZ_IN(ME);
+
+    processmonitor_t* pm = pm_get_process_monitor();
+    pm_validate_tests(&(pm->tests));
+
     SAH_TRACEZ_OUT(ME);
     return;
 }

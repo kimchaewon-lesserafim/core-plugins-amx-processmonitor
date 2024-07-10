@@ -33,7 +33,7 @@ else
 endif
 
 LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC \
-           -lamxb -lamxc -lamxp -lamxd -lamxo -lsahtrace
+           -lm -lamxb -lamxc -lamxp -lamxd -lamxo -lsahtrace
 
 CFLAGS += -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500
 CFLAGS := $(filter-out -Werror,$(CFLAGS))

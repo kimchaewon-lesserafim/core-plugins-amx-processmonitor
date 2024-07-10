@@ -268,7 +268,7 @@ void test_change_testinterval_test(UNUSED void** state) {
     test_interval = amxd_object_get_value(uint32_t, test_obj, "TestInterval", NULL);
     cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
     assert_int_equal(test_interval, 3);
-    assert_int_equal(cur_test_interval, 3);
+    assert_int_equal(cur_test_interval, 6);
 
     rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);
@@ -294,7 +294,7 @@ void test_change_testinterval_test(UNUSED void** state) {
     assert_string_equal(health, "Bad");
 
     cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
-    assert_int_equal(cur_test_interval, 6);
+    assert_int_equal(cur_test_interval, 12);
 
     // cap Test.CurrentTestInterval with MaxFailDuration
     amxd_trans_init(&trans);
@@ -323,7 +323,7 @@ void test_change_testinterval_test(UNUSED void** state) {
     amxut_timer_go_to_future_ms(cycle_duration * 1000);
 
     cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
-    assert_int_equal(cur_test_interval, test_interval);
+    assert_int_equal(cur_test_interval, cycle_duration);
 
     amxc_var_clean(&ret_var);
     free(health);

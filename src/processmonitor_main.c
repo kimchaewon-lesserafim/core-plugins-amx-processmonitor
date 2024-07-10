@@ -57,6 +57,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <time.h>
+#include <math.h>
 
 #include "processmonitor.h"
 
@@ -158,16 +159,19 @@ static void pm_update_test_interval(processmonitor_t* pm) {
     uint32_t old = 0;
     uint32_t diff = 0;
     uint32_t rem = 0;
+    uint32_t cycle_duration = 0;
 
     when_null_trace(pm, exit, ERROR, "PM is NULL");
     when_null_trace(pm->object, exit, ERROR, "PM object is NULL");
+
+    cycle_duration = amxd_object_get_value(uint32_t, pm->object, "CycleDuration", NULL);
 
     old = pm->test_interval;
 
     if(pm->num_valid_tests == 0) {
         pm->test_interval = 0;
     } else {
-        pm->test_interval = amxd_object_get_value(uint32_t, pm->object, "CycleDuration", NULL) / pm->num_valid_tests;
+        pm->test_interval = ceil((double) cycle_duration / pm->num_valid_tests);
     }
 
     if(pm->testing_active && (amxp_timer_get_state(pm->timer_test) == amxp_timer_running) && (pm->test_interval < old)) {

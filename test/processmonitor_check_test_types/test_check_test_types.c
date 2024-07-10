@@ -246,8 +246,8 @@ void test_check_types_failaction(UNUSED void** state) {
     // check failactions
     // (the fails on duration get triggered directly on health "Bad", time_t now stays the same)
     assert_true(amxd_object_get_value(uint32_t, test_obj_plugin, "NumFailActions", NULL) >= 1);
-    assert_true(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL) >= 2);
-    assert_true(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailActions", NULL) >= 2);
+    assert_true(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL) == 0);
+    assert_true(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailActions", NULL) == 0);
 
     // switch to default fail action for plugin
     amxd_trans_init(&trans);

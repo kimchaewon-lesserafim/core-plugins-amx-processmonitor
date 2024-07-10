@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.3 - 2024-07-10(15:23:44 +0000)
+
+### Fixes
+
+- [ProcessMonitor] Use CurrentTestInterval when greater than CycleDuration
+
 ## Release v0.2.2 - 2024-05-16(13:40:52 +0000)
 
 ### Changes

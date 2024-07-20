@@ -1,3 +1,9 @@
+amx-processmonitor (0.2.4) unstable; urgency=medium
+
+  * - [amx] Failing to restart processes with init scripts
+
+ -- SAH bot <sahbot@softathome.com>  Sat, 20 Jul 2024 06:10:46 +0000
+
 amx-processmonitor (0.2.3) unstable; urgency=medium
 
   * [ProcessMonitor] Use CurrentTestInterval when greater than CycleDuration

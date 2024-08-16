@@ -152,6 +152,7 @@ struct test_t {
     int max_fail_duration;
     char* fail_action;
     amxp_subproc_t* fail_process;
+    bool recovery;
 };
 
 struct test_pid_t {

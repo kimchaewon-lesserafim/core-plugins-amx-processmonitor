@@ -13,7 +13,8 @@ MOCK_WRAP=amxp_subproc_new \
           amxp_subproc_kill \
           pm_validate_test \
           pm_perform_test \
-          difftime
+          time \
+          amxc_ts_now
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))
 

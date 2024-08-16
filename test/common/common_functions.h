@@ -75,6 +75,9 @@ amxo_parser_t* test_setup_parser(void);
 void resolver_add_all_functions(void);
 int __wrap_stat(UNUSED const char* path, UNUSED struct stat* buf);
 int __wrap_system(UNUSED const char* cmd);
-double __wrap_difftime(UNUSED time_t end, UNUSED time_t begin);
+time_t __wrap_time(time_t* t);
+int __wrap_amxc_ts_now(amxc_ts_t* tsp);
+void set_time(int current_time);
+void set_add_time(int current_time);
 
 #endif // __COMMON_FUNCTIONS_H__

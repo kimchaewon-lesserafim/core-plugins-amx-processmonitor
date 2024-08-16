@@ -63,6 +63,7 @@
 #include <setjmp.h>
 #include <stdarg.h>
 #include <cmocka.h>
+#include <math.h>
 
 #include <amxc/amxc.h>
 #include <amxc/amxc_macros.h>
@@ -112,11 +113,13 @@ void test_check_test(UNUSED void** state) {
     amxc_llist_it_t* test;
     amxd_object_t* test_obj = NULL;
     char* health = NULL;
-    unsigned int cycle_duration = 120;
+    unsigned int cycle_duration = 0;
 
     assert_non_null(dm);
     assert_non_null(parser);
     assert_non_null(bus_ctx);
+
+    set_time(0);
 
     amxc_var_init(&ret_var);
 
@@ -130,6 +133,7 @@ void test_check_test(UNUSED void** state) {
     cycle_duration = GET_UINT32(pm_var, "CycleDuration");
     assert_int_equal(cycle_duration, 5);
 
+    set_add_time(cycle_duration);
     amxut_timer_go_to_future_ms(cycle_duration * 1000);
 
     test = amxc_llist_get_first(&(pm->tests));
@@ -154,11 +158,13 @@ void test_change_subject_test(UNUSED void** state) {
     amxd_object_t* test_obj = NULL;
     char* health = NULL;
     amxd_trans_t trans;
-    unsigned int cycle_duration = 120;
+    unsigned int cycle_duration = 0;
 
     assert_non_null(dm);
     assert_non_null(parser);
     assert_non_null(bus_ctx);
+
+    set_time(0);
 
     amxc_var_init(&ret_var);
 
@@ -179,6 +185,7 @@ void test_change_subject_test(UNUSED void** state) {
     cycle_duration = GET_UINT32(pm_var, "CycleDuration");
     assert_int_equal(cycle_duration, 5);
 
+    set_add_time(cycle_duration);
     amxut_timer_go_to_future_ms(cycle_duration * 1000);
 
     test = amxc_llist_get_first(&(pm->tests));
@@ -202,11 +209,13 @@ void test_change_testinterval_pm(UNUSED void** state) {
     amxd_object_t* test_obj = NULL;
     char* health = NULL;
     amxd_trans_t trans;
-    unsigned int cycle_duration = 120;
+    unsigned int cycle_duration = 0;
 
     assert_non_null(dm);
     assert_non_null(parser);
     assert_non_null(bus_ctx);
+
+    set_time(0);
 
     amxc_var_init(&ret_var);
 
@@ -229,6 +238,7 @@ void test_change_testinterval_pm(UNUSED void** state) {
     cycle_duration = GET_UINT32(pm_var, "CycleDuration");
     assert_int_equal(cycle_duration, 6);
 
+    set_add_time(cycle_duration);
     amxut_timer_go_to_future_ms(cycle_duration * 1000);
 
     test = amxc_llist_get_first(&(pm->tests));
@@ -253,12 +263,17 @@ void test_change_testinterval_test(UNUSED void** state) {
     char* health = NULL;
     unsigned int test_interval = -1;
     unsigned int cur_test_interval = -1;
+    unsigned int test_reset_interval = -1;
     amxd_trans_t trans;
-    unsigned int cycle_duration = 120;
+    unsigned int cycle_duration = 0;
+    unsigned int num_fail_actions = 0;
+    unsigned int num_failed = 0;
 
     assert_non_null(dm);
     assert_non_null(parser);
     assert_non_null(bus_ctx);
+
+    set_time(0);
 
     amxc_var_init(&ret_var);
 
@@ -267,8 +282,10 @@ void test_change_testinterval_test(UNUSED void** state) {
 
     test_interval = amxd_object_get_value(uint32_t, test_obj, "TestInterval", NULL);
     cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
+    num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
     assert_int_equal(test_interval, 3);
     assert_int_equal(cur_test_interval, 6);
+    assert_int_equal(num_failed, 0);
 
     rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);
@@ -283,35 +300,34 @@ void test_change_testinterval_test(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "ProcessMonitor.Test.1");
     amxd_trans_set_value(cstring_t, &trans, "Subject", "IP");
     amxd_trans_set_value(uint32_t, &trans, "TestIntervalMultiplier", 2);
+    amxd_trans_set_value(int32_t, &trans, "MaxFailNum", 5);
     assert_int_equal(amxd_trans_apply(&trans, dm), amxd_status_ok);
     amxd_trans_clean(&trans);
 
     handle_events();
 
+    set_add_time(cycle_duration);
     amxut_timer_go_to_future_ms(cycle_duration * 1000);
 
     health = amxd_object_get_value(cstring_t, test_obj, "Health", NULL);
     assert_string_equal(health, "Bad");
 
-    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
-    assert_int_equal(cur_test_interval, 12);
+    for(int i = 1; i < 6; i++) {
+        int future_interval = cycle_duration * pow(2, i);
+        cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
 
-    // cap Test.CurrentTestInterval with MaxFailDuration
-    amxd_trans_init(&trans);
-    amxd_trans_select_pathf(&trans, "ProcessMonitor.Test.1");
-    amxd_trans_set_value(uint32_t, &trans, "MaxFailDuration", 4);
-    assert_int_equal(amxd_trans_apply(&trans, dm), amxd_status_ok);
-    amxd_trans_clean(&trans);
+        num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
+        assert_int_equal(num_failed, i);
 
-    handle_events();
+        assert_int_equal(cur_test_interval, future_interval);
+        set_add_time(future_interval);
+        amxut_timer_go_to_future_ms(future_interval * 1000);
+    }
 
-    amxut_timer_go_to_future_ms(cycle_duration * 1000);
-
-    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
-    assert_int_equal(cur_test_interval, 4);
+    num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
+    assert_int_equal(num_fail_actions, 1);
 
     // reset Test.CurrentTestInterval to Test.TestInterval (check succeed)
-    // wrap difftime to force reset
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "ProcessMonitor.Test.1");
     amxd_trans_set_value(cstring_t, &trans, "Subject", "VoiceService");
@@ -320,10 +336,101 @@ void test_change_testinterval_test(UNUSED void** state) {
 
     handle_events();
 
-    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
+    set_add_time(cur_test_interval);
+    amxut_timer_go_to_future_ms(cur_test_interval * 1000);
+
+    test_reset_interval = amxd_object_get_value(uint32_t, test_obj, "TestResetInterval", NULL);
+    set_add_time(test_reset_interval);
+    amxut_timer_go_to_future_ms(test_reset_interval * 1000);
 
     cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
     assert_int_equal(cur_test_interval, cycle_duration);
+
+    num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
+    assert_int_equal(num_failed, 0);
+
+    amxc_var_clean(&ret_var);
+    free(health);
+}
+
+void test_max_fail_duration(UNUSED void** state) {
+    amxd_dm_t* dm = get_dm();
+    amxo_parser_t* parser = processmonitor_get_parser();
+    amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
+    processmonitor_t* pm = pm_get_process_monitor();
+    int rv = -1;
+    amxc_var_t ret_var;
+    amxc_var_t* pm_var = NULL;
+    amxc_llist_it_t* test;
+    amxd_object_t* test_obj = NULL;
+    char* health = NULL;
+    unsigned int test_interval = -1;
+    unsigned int cur_test_interval = -1;
+    amxd_trans_t trans;
+    unsigned int cycle_duration = 120;
+    unsigned int num_fail_actions = 0;
+    unsigned int max_fail_duration = 100;
+
+    assert_non_null(dm);
+    assert_non_null(parser);
+    assert_non_null(bus_ctx);
+
+    printf("Enter test_max_fail_duration\n");
+
+    set_time(0);
+
+    amxc_var_init(&ret_var);
+
+    // trigger call to pm_write_cycle_duration
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "ProcessMonitor.");
+    amxd_trans_set_value(uint32_t, &trans, "CycleDuration", cycle_duration);
+    assert_int_equal(amxd_trans_apply(&trans, dm), amxd_status_ok);
+    amxd_trans_clean(&trans);
+
+    test = amxc_llist_get_first(&(pm->tests));
+    test_obj = ((test_t*) amxc_container_of(test, test_t, it))->object;
+
+    test_interval = amxd_object_get_value(uint32_t, test_obj, "TestInterval", NULL);
+    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
+    num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
+    assert_int_equal(test_interval, 3);
+    assert_int_equal(cur_test_interval, 6);
+    assert_int_equal(num_fail_actions, 0);
+
+    rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
+    assert_int_equal(rv, 0);
+    pm_var = amxc_var_get_first(amxc_var_get_first(&ret_var));
+    assert_non_null(pm_var);
+
+    // change TestIntervalMultiplier
+    // to increase the Test.CurrentTestInterval at each failed check
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "ProcessMonitor.Test.1");
+    amxd_trans_set_value(cstring_t, &trans, "Subject", "IP");
+    amxd_trans_set_value(uint32_t, &trans, "TestIntervalMultiplier", 5);
+    amxd_trans_set_value(int32_t, &trans, "MaxFailNum", -1);
+    amxd_trans_set_value(int32_t, &trans, "MaxFailDuration", max_fail_duration);
+    assert_int_equal(amxd_trans_apply(&trans, dm), amxd_status_ok);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+
+    set_add_time(cycle_duration);
+    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+
+    health = amxd_object_get_value(cstring_t, test_obj, "Health", NULL);
+    assert_string_equal(health, "Bad");
+
+    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
+    assert_int_equal(cur_test_interval, 600);
+
+    set_add_time(max_fail_duration);
+    amxut_timer_go_to_future_ms(max_fail_duration * 1000);
+
+    num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
+    assert_int_equal(num_fail_actions, 1);
 
     amxc_var_clean(&ret_var);
     free(health);

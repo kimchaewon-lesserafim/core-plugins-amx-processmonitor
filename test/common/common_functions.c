@@ -61,6 +61,7 @@
 #include "processmonitor_functions.h"
 #include <amxut/amxut_bus.h>
 
+static int time_sec = 0;
 
 void handle_events(void) {
     amxut_bus_handle_events();
@@ -113,7 +114,22 @@ int __wrap_system(UNUSED const char* cmd) {
     return 0;
 }
 
-double __wrap_difftime(UNUSED time_t end, UNUSED time_t begin) {
-    // return value above test->test_reset_interval
-    return 99.0;
+void set_time(int current_time) {
+    time_sec = current_time;
+}
+
+void set_add_time(int current_time) {
+    time_sec += current_time;
+}
+
+time_t __wrap_time(time_t* t) {
+    *t = time_sec;
+    return *t;
+}
+
+int __wrap_amxc_ts_now(amxc_ts_t* tsp) {
+    tsp->sec = time_sec;
+    tsp->nsec = 0;
+    tsp->offset = 0;
+    return 0;
 }

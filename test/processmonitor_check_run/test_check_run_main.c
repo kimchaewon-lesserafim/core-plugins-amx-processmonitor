@@ -72,6 +72,7 @@ int main(void) {
         cmocka_unit_test(test_change_subject_test),
         cmocka_unit_test(test_change_testinterval_pm),
         cmocka_unit_test(test_change_testinterval_test),
+        cmocka_unit_test(test_max_fail_duration),
     };
     return cmocka_run_group_tests(tests, test_setup, test_teardown);
 }

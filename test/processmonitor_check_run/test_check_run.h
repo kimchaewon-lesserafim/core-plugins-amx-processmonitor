@@ -70,6 +70,7 @@ void test_check_test(UNUSED void** state);
 void test_change_subject_test(UNUSED void** state);
 void test_change_testinterval_pm(UNUSED void** state);
 void test_change_testinterval_test(UNUSED void** state);
+void test_max_fail_duration(UNUSED void** state);
 int test_teardown(void** state);
 
 #endif // __TEST__H__

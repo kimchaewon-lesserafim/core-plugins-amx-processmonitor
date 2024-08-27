@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.5 - 2024-08-27(13:25:30 +0000)
+
+### Other
+
+- - [ProcessMonitor] CurrentTestInterval is increased incorrect
+
 ## Release v0.2.4 - 2024-07-20(06:10:46 +0000)
 
 ### Other

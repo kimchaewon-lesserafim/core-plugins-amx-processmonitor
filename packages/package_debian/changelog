@@ -1,3 +1,9 @@
+amx-processmonitor (0.2.5) unstable; urgency=medium
+
+  * - [ProcessMonitor] CurrentTestInterval is increased incorrect
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 27 Aug 2024 13:25:31 +0000
+
 amx-processmonitor (0.2.4) unstable; urgency=medium
 
   * - [amx] Failing to restart processes with init scripts

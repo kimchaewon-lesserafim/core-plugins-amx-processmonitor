@@ -167,6 +167,7 @@ void test_check_types_failaction(UNUSED void** state) {
     amxc_var_t* pm_var = NULL;
     amxd_trans_t trans;
     unsigned int cycle_duration = 120;
+    char* last_fail_reason = NULL;
     amxd_object_t* test_obj_plugin = NULL;
     amxd_object_t* test_obj_process = NULL;
     amxd_object_t* test_obj_custom = NULL;
@@ -249,6 +250,16 @@ void test_check_types_failaction(UNUSED void** state) {
     assert_true(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL) == 0);
     assert_true(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailActions", NULL) == 0);
 
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj_plugin, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, "Error_OccurencesTestFailed");
+    free(last_fail_reason);
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj_process, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, "Error_None");
+    free(last_fail_reason);
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj_custom, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, "Error_None");
+    free(last_fail_reason);
+
     // switch to default fail action for plugin
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "ProcessMonitor.Test.1");
@@ -260,6 +271,10 @@ void test_check_types_failaction(UNUSED void** state) {
 
     amxut_timer_go_to_future_ms(cycle_duration * 1000);
     assert_true(amxd_object_get_value(uint32_t, test_obj_plugin, "NumFailActions", NULL) >= 2);
+
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj_plugin, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, "Error_OccurencesTestFailed");
+    free(last_fail_reason);
 
     amxc_var_clean(&ret_var);
 }

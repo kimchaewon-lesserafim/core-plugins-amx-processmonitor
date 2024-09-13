@@ -30,6 +30,7 @@ object ProcessMonitor {
             %read-only datetime SuccessfulSince;
             %read-only uint32 NumFailed = 0;
             %persistent %read-only datetime LastFailAction;
+            %persistent %read-only string LastFailReason = "Error_None";
             %persistent %read-only uint32 NumFailActions = 0;
             void reset();
             %persistent uint32 TestInterval = 0;

@@ -181,6 +181,7 @@ void test_reset_test(UNUSED void** state) {
 
     assert_int_equal(GET_UINT32(test_var, "NumFailed"), 0);
     assert_int_equal(GET_UINT32(test_var, "NumFailActions"), 0);
+    assert_string_equal(GET_CHAR(test_var, "LastFailReason"), "Error_None");
 
     cur_ts = amxc_var_constcast(amxc_ts_t, GET_ARG(test_var, "LastCheck"));
 

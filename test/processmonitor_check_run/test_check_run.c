@@ -268,6 +268,7 @@ void test_change_testinterval_test(UNUSED void** state) {
     unsigned int cycle_duration = 0;
     unsigned int num_fail_actions = 0;
     unsigned int num_failed = 0;
+    char* last_fail_reason = NULL;
 
     assert_non_null(dm);
     assert_non_null(parser);
@@ -283,9 +284,12 @@ void test_change_testinterval_test(UNUSED void** state) {
     test_interval = amxd_object_get_value(uint32_t, test_obj, "TestInterval", NULL);
     cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
     num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
     assert_int_equal(test_interval, 3);
     assert_int_equal(cur_test_interval, 6);
     assert_int_equal(num_failed, 0);
+    assert_string_equal(last_fail_reason, "Error_None");
+    free(last_fail_reason);
 
     rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);
@@ -319,6 +323,10 @@ void test_change_testinterval_test(UNUSED void** state) {
         num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
         assert_int_equal(num_failed, i);
 
+        last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
+        assert_string_equal(last_fail_reason, "Error_None");
+        free(last_fail_reason);
+
         assert_int_equal(cur_test_interval, future_interval);
         set_add_time(future_interval);
         amxut_timer_go_to_future_ms(future_interval * 1000);
@@ -326,6 +334,10 @@ void test_change_testinterval_test(UNUSED void** state) {
 
     num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
     assert_int_equal(num_fail_actions, 1);
+
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, "Error_OccurencesTestFailed");
+    free(last_fail_reason);
 
     // reset Test.CurrentTestInterval to Test.TestInterval (check succeed)
     amxd_trans_init(&trans);
@@ -371,6 +383,7 @@ void test_max_fail_duration(UNUSED void** state) {
     unsigned int cycle_duration = 120;
     unsigned int num_fail_actions = 0;
     unsigned int max_fail_duration = 100;
+    char* last_fail_reason = NULL;
 
     assert_non_null(dm);
     assert_non_null(parser);
@@ -395,9 +408,12 @@ void test_max_fail_duration(UNUSED void** state) {
     test_interval = amxd_object_get_value(uint32_t, test_obj, "TestInterval", NULL);
     cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
     num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
     assert_int_equal(test_interval, 3);
     assert_int_equal(cur_test_interval, 6);
     assert_int_equal(num_fail_actions, 0);
+    assert_string_equal(last_fail_reason, "Error_None");
+    free(last_fail_reason);
 
     rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);
@@ -431,6 +447,10 @@ void test_max_fail_duration(UNUSED void** state) {
 
     num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
     assert_int_equal(num_fail_actions, 1);
+
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, "Error_DurationTestFailed");
+    free(last_fail_reason);
 
     amxc_var_clean(&ret_var);
     free(health);

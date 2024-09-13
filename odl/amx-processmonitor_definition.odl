@@ -140,6 +140,17 @@
              */
             %persistent %read-only datetime LastFailAction;
             /**
+             * Reason why the last FailAction of the test was executed.
+             * - Error_DurationTestFailed:   Test failed for longer than MaxFailDuration seconds
+             * - Error_OccurencesTestFailed: Test failed more than MaxFailNum times
+             * - Error_None: Test passed
+             * @version 1.0
+             */
+            %persistent %read-only string LastFailReason {
+                on action validate call check_enum ["Error_None", "Error_DurationTestFailed", "Error_OccurencesTestFailed"];
+                default "Error_None";
+            }
+            /**
              * Number of times that the FailAction was executed.
              * @version 1.0
              */

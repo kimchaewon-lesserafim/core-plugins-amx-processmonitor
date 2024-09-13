@@ -90,6 +90,10 @@ amxo_parser_t* PRIVATE processmonitor_get_parser(void);
 #define PM_TEST_TYPE_PROCESS        1
 #define PM_TEST_TYPE_CUSTOM         2
 
+#define PM_TEST_FAIL_REASON_TEST_OK         "Error_None"
+#define PM_TEST_FAIL_REASON_TEST_OCCURENCES "Error_OccurencesTestFailed"
+#define PM_TEST_FAIL_REASON_TEST_TIMEOUT    "Error_DurationTestFailed"
+
 #define PM_REBOOT_STAGE_NONE        0
 #define PM_REBOOT_STAGE_DEBUG       1
 #define PM_REBOOT_STAGE_NMC         2

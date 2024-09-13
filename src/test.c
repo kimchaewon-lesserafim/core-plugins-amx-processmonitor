@@ -71,6 +71,8 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
 
+#define STR_EMPTY(_x) ((_x) == NULL || (_x)[0] == '\0')
+
 static test_functions_t empty_funcs;
 
 static void update_current_test_interval(test_t* test) {
@@ -231,15 +233,13 @@ exit:
     return;
 }
 
-static void pm_check_test(test_t* test) {
+static const char* pm_check_test(test_t* test) {
     int32_t max_fail_num = 0;
     int32_t max_fail_duration = 0;
+    const char* fail_reason = NULL;
 
     when_null_trace(test, exit, WARNING, "Test is NULL");
-
-    if(!test->valid_conf) {
-        return;
-    }
+    when_false(test->valid_conf, exit);
 
     SAH_TRACEZ_INFO(ME, "Checking test '%s'", test->name);
 
@@ -250,7 +250,8 @@ static void pm_check_test(test_t* test) {
         if((int) amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) >= max_fail_num) {
             SAH_TRACEZ_WARNING(ME, "Test '%s' failed too often, executing action", test->name);
             pm_execute_action(test, true);
-            return;
+            fail_reason = PM_TEST_FAIL_REASON_TEST_OCCURENCES;
+            goto exit;
         }
     }
 
@@ -265,10 +266,11 @@ static void pm_check_test(test_t* test) {
         if(difftime(now, failed_since) >= test->max_fail_duration) {
             SAH_TRACEZ_WARNING(ME, "Test '%s' failed for too long, executing action", test->name);
             pm_execute_action(test, false);
+            fail_reason = PM_TEST_FAIL_REASON_TEST_TIMEOUT;
         }
     }
 exit:
-    return;
+    return fail_reason;
 }
 
 static void pm_test_timed_out(UNUSED amxp_timer_t* timer, void* userdata) {
@@ -540,6 +542,7 @@ static void pm_update_test_status_ok(test_t* test, const char* health, amxc_ts_t
     test->num_failed = 0;
 
     amxd_trans_set_value(uint32_t, trans, "NumFailActions", 0);
+    amxd_trans_set_value(cstring_t, trans, "LastFailReason", PM_TEST_FAIL_REASON_TEST_OK);
 
     amxc_ts_to_tm_utc(&test->successful_since, &tm_successful_since);
     successful_since = timegm(&tm_successful_since);
@@ -557,6 +560,8 @@ static void pm_update_test_status_ok(test_t* test, const char* health, amxc_ts_t
 }
 
 static void pm_update_test_status_ko(test_t* test, const char* health, amxc_ts_t empty_converted, amxc_ts_t now_converted, amxd_trans_t* trans) {
+    const char* fail_reason = NULL;
+
     if((health == NULL) || strcmp(health, "Bad")) {
         amxd_trans_set_value(cstring_t, trans, "Health", "Bad");
         amxd_trans_set_value(amxc_ts_t, trans, "FailedSince", &now_converted);
@@ -567,11 +572,15 @@ static void pm_update_test_status_ko(test_t* test, const char* health, amxc_ts_t
     test->num_failed++;
     amxd_trans_set_value(uint32_t, trans, "NumFailed", amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) + 1);
 
+
     // update test interval
     update_current_test_interval(test);
     amxd_trans_set_value(uint32_t, trans, "CurrentTestInterval", test->current_test_interval);
 
-    pm_check_test(test);
+    fail_reason = pm_check_test(test);
+    if(!STR_EMPTY(fail_reason)) {
+        amxd_trans_set_value(cstring_t, trans, "LastFailReason", fail_reason);
+    }
 }
 
 static void pm_update_test_status(test_t* test, const char* health, amxc_ts_t empty_converted, amxc_ts_t now_converted) {

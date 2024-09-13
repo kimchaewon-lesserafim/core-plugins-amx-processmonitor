@@ -75,6 +75,7 @@ amxd_status_t _reset(amxd_object_t* object,
     amxd_trans_set_value(amxc_ts_t, &transaction, "LastSuccess", &ts);
     amxd_trans_set_value(amxc_ts_t, &transaction, "FailedSince", &ts);
     amxd_trans_set_value(amxc_ts_t, &transaction, "LastFailAction", &ts);
+    amxd_trans_set_value(cstring_t, &transaction, "LastFailReason", PM_TEST_FAIL_REASON_TEST_OK);
     amxd_trans_set_value(uint32_t, &transaction, "NumFailed", 0);
     amxd_trans_set_value(uint32_t, &transaction, "NumFailActions", 0);
     status = amxd_trans_apply(&transaction, dm);

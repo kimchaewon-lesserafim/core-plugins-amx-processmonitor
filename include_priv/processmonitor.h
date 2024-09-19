@@ -94,6 +94,10 @@ amxo_parser_t* PRIVATE processmonitor_get_parser(void);
 #define PM_TEST_FAIL_REASON_TEST_OCCURENCES "Error_OccurencesTestFailed"
 #define PM_TEST_FAIL_REASON_TEST_TIMEOUT    "Error_DurationTestFailed"
 
+#define PM_FAIL_ACTION_REBOOT         "REBOOT"
+#define PM_FAIL_ACTION_RESTART        "RESTART"
+#define PM_FAIL_ACTION_NO_ACTION      "NO_ACTION"
+
 #define PM_REBOOT_STAGE_NONE        0
 #define PM_REBOOT_STAGE_DEBUG       1
 #define PM_REBOOT_STAGE_NMC         2
@@ -184,7 +188,7 @@ processmonitor_t* pm_get_process_monitor(void);
 void pm_do_test(amxp_timer_t* timer, void* priv);
 bool pm_select_next_test(processmonitor_t* pm);
 bool pm_handle_test_update(processmonitor_t* pm, test_t* test);
-void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now);
+void pm_perform_reboot(processmonitor_t* pm, const char* reason, amxc_ts_t ts_now);
 amxd_status_t _pm_write_cycle_duration(amxd_object_t* object,
                                        amxd_param_t* param,
                                        amxd_action_t reason,

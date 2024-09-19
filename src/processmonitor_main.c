@@ -128,10 +128,7 @@ static void pm_do_reboot_debug(processmonitor_t* pm) {
 static void pm_do_reboot_stage(UNUSED amxp_timer_t* timer, void* priv) {
     processmonitor_t* pm = (processmonitor_t*) priv;
 
-    if(pm == NULL) {
-        SAH_TRACEZ_ERROR(ME, "Programming error, unexpected NULL pointer");
-        return;
-    }
+    when_null_trace(pm, exit, ERROR, "Programming error, unexpected NULL pointer");
 
     switch(pm->reboot_stage) {
     case PM_REBOOT_STAGE_DEBUG:
@@ -153,6 +150,9 @@ static void pm_do_reboot_stage(UNUSED amxp_timer_t* timer, void* priv) {
     default:
         break;
     }
+
+exit:
+    return;
 }
 
 static void pm_update_test_interval(processmonitor_t* pm) {
@@ -194,11 +194,12 @@ processmonitor_t* pm_get_process_monitor(void) {
 }
 
 bool pm_select_next_test(processmonitor_t* pm) {
+    bool res = false;
     amxc_llist_it_t* test = NULL;
 
     if(pm->num_valid_tests == 0) {
         pm->next_test = NULL;
-        return false;
+        goto exit;
     }
 
     if(pm->next_test != NULL) {
@@ -218,18 +219,18 @@ bool pm_select_next_test(processmonitor_t* pm) {
     }
 
     pm->next_test = test;
-    if(test == NULL) {
-        SAH_TRACEZ_ERROR(ME, "Programming error - There should be a valid test, but I can't find it!");
-        return false;
-    }
+    when_null_trace(test, exit, ERROR, "Programming error - There should be a valid test, but I can't find it!");
 
-    return true;
+    res = true;
+
+exit:
+    return res;
 }
 
 bool pm_handle_test_update(processmonitor_t* pm, test_t* test) {
-    if(pm->timer_test == NULL) {
-        return false;
-    }
+    bool res = false;
+
+    when_null(pm->timer_test, exit);
 
     // update valid tests
     pm->num_valid_tests = 0;
@@ -259,19 +260,18 @@ bool pm_handle_test_update(processmonitor_t* pm, test_t* test) {
         amxp_timer_start(pm->timer_test, 0);
         pm->testing_active = true;
     }
+    res = true;
 
-    return true;
+exit:
+    return res;
 }
 
-void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now) {
+void pm_perform_reboot(processmonitor_t* pm, const char* reason, amxc_ts_t ts_now) {
     amxd_trans_t trans;
-
-    if(pm->reboot_stage != PM_REBOOT_STAGE_NONE) {
-        SAH_TRACEZ_NOTICE(ME, "Got new reboot request, but system is already in reboot stage");
-        return;
-    }
-
     amxd_trans_init(&trans);
+
+    when_true_trace(pm->reboot_stage != PM_REBOOT_STAGE_NONE, exit, ERROR, "Got new reboot request, but system is already in reboot stage");
+
     amxd_trans_select_object(&trans, pm->object);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
 
@@ -298,25 +298,28 @@ void pm_perform_reboot(processmonitor_t* pm, char* reason, amxc_ts_t ts_now) {
     amxp_timer_start(pm->reboot, PM_REBOOT_DEBUG_TIMEOUT);
 
     SAH_TRACEZ_ERROR(ME, "System entered the Debug Reboot stage");
+
+exit:
     amxd_trans_clean(&trans);
 }
 
 void pm_do_test(amxp_timer_t* timer, void* priv) {
     processmonitor_t* pm = (processmonitor_t*) priv;
 
-    if((pm == NULL) || (pm->next_test == NULL)) {
-        SAH_TRACEZ_ERROR(ME, "Programming error, unexpected NULL pointer");
-        return;
-    }
+    when_null_trace(pm, exit, ERROR, "Programming error, unexpected NULL pointer");
+    when_null_trace(pm->next_test, exit, ERROR, "Programming error, unexpected NULL pointer");
 
     pm_perform_test(amxc_container_of(pm->next_test, test_t, it));
 
     pm_select_next_test(pm);
 
     amxp_timer_start(timer, pm->test_interval * 1000);
+
+exit:
+    return;
 }
 
-static int initialize(amxd_dm_t* dm, amxo_parser_t* parser) {
+static int32_t initialize(amxd_dm_t* dm, amxo_parser_t* parser) {
     int32_t res = -1;
     processmonitor.dm = dm;
     processmonitor.parser = parser;
@@ -338,7 +341,7 @@ static void test_delete(amxc_llist_it_t* it) {
     pm_release_test(test);
 }
 
-static bool cleanup(void) {
+static int32_t cleanup(void) {
     amxp_timer_delete(&(processmonitor.timer_test));
     amxp_timer_delete(&(processmonitor.reboot));
     amxc_llist_clean(&(processmonitor.tests), test_delete);
@@ -357,10 +360,7 @@ amxd_status_t _pm_write_cycle_duration(amxd_object_t* object,
     amxd_status_t status = amxd_status_ok;
     processmonitor_t* pm = pm_get_process_monitor();
 
-    if(reason != action_param_write) {
-        status = amxd_status_function_not_implemented;
-        goto exit;
-    }
+    when_true_status(reason != action_param_write, exit, status = amxd_status_function_not_implemented);
 
     // write handler data back to dm object before manipulating it
     status = amxd_action_param_write(object, param, reason, args, retval, priv);
@@ -382,10 +382,7 @@ amxd_status_t _pm_read_test_interval(UNUSED amxd_object_t* object,
     amxd_status_t status = amxd_status_ok;
     processmonitor_t* pm = pm_get_process_monitor();
 
-    if(reason != action_param_read) {
-        status = amxd_status_function_not_implemented;
-        goto exit;
-    }
+    when_true_status(reason != action_param_read, exit, status = amxd_status_function_not_implemented);
 
     amxc_var_set_uint32_t(retval, (uint32_t) (pm->test_interval));
 exit:

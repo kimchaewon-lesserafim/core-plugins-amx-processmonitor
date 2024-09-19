@@ -78,6 +78,7 @@ static test_functions_t empty_funcs;
 static void update_current_test_interval(test_t* test) {
     unsigned int default_test_interval = 0;
 
+    when_null(test, exit);
     // Update current_test_interval only if the test isn't in recovery mode
     when_true(test->recovery, exit);
 
@@ -157,73 +158,97 @@ static void pm_set_fail_actions_param(amxd_object_t* object, uint32_t cnt, amxc_
 static void pm_execute_action_reboot(test_t* test, bool too_often, amxc_ts_t ts_now) {
     uint32_t max = 0;
     uint32_t num = 0;
+    amxc_string_t reason;
+
+    amxc_string_init(&reason, 0);
+
+    when_null(test, exit);
     num = amxd_object_get_value(uint32_t, test->object, "NumFailActions", NULL);
     max = amxd_object_get_value(uint32_t, test->pm->object, "MaxReboots", NULL);
-    if(num >= max) {
-        SAH_TRACEZ_ERROR(ME, "The test failure should trigger a reboot, but this test has caused too many reboots! (%u >= %u)", num, max);
-    } else {
-        char reason[50] = {0};
-        SAH_TRACEZ_WARNING(ME, "Executing reboot");
-        pm_set_fail_actions_param(test->object, num + 1, ts_now);
-        snprintf(reason, sizeof(reason), "Test '%s' failed %s", test->name, too_often ? "too often" : "for too long");
-        pm_perform_reboot(test->pm, reason, ts_now);
-    }
+    when_true_trace(num >= max, exit, ERROR, "The test failure should trigger a reboot, but this test has caused too many reboots! (%u >= %u)", num, max);
+
+    SAH_TRACEZ_WARNING(ME, "Executing reboot");
+    amxc_string_setf(&reason, "Test '%s' failed %s", test->name, too_often ? "too often" : "for too long");
+
+    pm_set_fail_actions_param(test->object, num + 1, ts_now);
+    pm_perform_reboot(test->pm, amxc_string_get(&reason, 0), ts_now);
+
+exit:
+    amxc_string_clean(&reason);
 }
 
 static void pm_execute_action_no_action(test_t* test, amxc_ts_t ts_now) {
     uint32_t num = 0;
+
+    when_null(test, exit);
     num = amxd_object_get_value(uint32_t, test->object, "NumFailActions", NULL);
-    SAH_TRACEZ_WARNING(ME, "%s: NO_ACTION", test->name);
+    SAH_TRACEZ_WARNING(ME, "%s: " PM_FAIL_ACTION_NO_ACTION, test->name);
     pm_set_fail_actions_param(test->object, num + 1, ts_now);
     test->fail_action_executed = true;
     // dont trigger a save as a hack for sysbus monitoring
     // assume reboot if sysbus dies
+
+exit:
+    return;
 }
 
 static void pm_execute_action_restart(test_t* test, amxc_ts_t ts_now) {
-    if(amxp_subproc_is_running(test->fail_process)) {
-        SAH_TRACEZ_WARNING(ME, "Should execute action RESTART but the previous iteration is still running");
-    } else {
-        char cmd[255];
-        uint32_t num = 0;
-        num = amxd_object_get_value(uint32_t, test->object, "NumFailActions", NULL);
-        snprintf(cmd, 255, "/etc/init.d/%s restart", test->name);
-        SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", cmd);
-        pm_set_fail_actions_param(test->object, num + 1, ts_now);
-        amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", cmd, NULL);
-        test->fail_action_executed = true;
-    }
+    uint32_t num = 0;
+    amxc_string_t cmd;
+
+    amxc_string_init(&cmd, 0);
+
+    when_null(test, exit);
+    when_true_trace(amxp_subproc_is_running(test->fail_process), exit, WARNING, "Should execute action RESTART but the previous iteration is still running");
+
+    num = amxd_object_get_value(uint32_t, test->object, "NumFailActions", NULL);
+    amxc_string_setf(&cmd, "/etc/init.d/%s restart", test->name);
+
+    SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", amxc_string_get(&cmd, 0));
+    pm_set_fail_actions_param(test->object, num + 1, ts_now);
+    amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", amxc_string_get(&cmd, 0), NULL);
+    test->fail_action_executed = true;
+
+exit:
+    amxc_string_clean(&cmd);
 }
 
 static void pm_execute_action_other(test_t* test, amxc_ts_t ts_now, UNUSED const char* action) {
-    if(amxp_subproc_is_running(test->fail_process)) {
-        SAH_TRACEZ_WARNING(ME, "Should execute action '%s' but the previous iteration is still running", action);
-    } else {
-        uint32_t num = 0;
-        num = amxd_object_get_value(uint32_t, test->object, "NumFailActions", NULL);
-        char cmd[255];
-        snprintf(cmd, 255, "%s%s fail", SCRIPT_DIR, test->name);
-        SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", cmd);
-        pm_set_fail_actions_param(test->object, num + 1, ts_now);
-        amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", cmd, NULL);
-        test->fail_action_executed = true;
-    }
+    uint32_t num = 0;
+    amxc_string_t cmd;
+
+    amxc_string_init(&cmd, 0);
+
+    when_null(test, exit);
+    when_true_trace(amxp_subproc_is_running(test->fail_process), exit, WARNING, "Should execute action '%s' but the previous iteration is still running", action);
+
+    num = amxd_object_get_value(uint32_t, test->object, "NumFailActions", NULL);
+    amxc_string_setf(&cmd, "%s%s fail", SCRIPT_DIR, test->name);
+
+    SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", amxc_string_get(&cmd, 0));
+    pm_set_fail_actions_param(test->object, num + 1, ts_now);
+    amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", amxc_string_get(&cmd, 0), NULL);
+    test->fail_action_executed = true;
+
+exit:
+    amxc_string_clean(&cmd);
 }
 
 static void pm_execute_action(test_t* test, bool too_often) {
     const char* action = NULL;
     amxc_ts_t ts_now = {0, 0, 0};
+
+    when_null(test, exit);
+    action = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "FailAction"));
+    when_str_empty_trace(action, exit, WARNING, "No action defined - should not happen!");
+
     amxc_ts_now(&ts_now);
 
-    action = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "FailAction"));
-
-    when_null_trace(action, exit, WARNING, "No action defined - should not happen!");
-
-    if(strcmp(action, "REBOOT") == 0) {
+    if(strcmp(action, PM_FAIL_ACTION_REBOOT) == 0) {
         pm_execute_action_reboot(test, too_often, ts_now);
-    } else if(strcmp(action, "NO_ACTION") == 0) {
+    } else if(strcmp(action, PM_FAIL_ACTION_NO_ACTION) == 0) {
         pm_execute_action_no_action(test, ts_now);
-    } else if(strcmp(action, "RESTART") == 0) {
+    } else if(strcmp(action, PM_FAIL_ACTION_RESTART) == 0) {
         pm_execute_action_restart(test, ts_now);
     } else {
         pm_execute_action_other(test, ts_now, action);
@@ -289,22 +314,22 @@ static bool pm_check_config_validity(test_t* test, bool script_exists, char* scr
     bool valid_conf = false;
     (void) script;
 
-    when_true_trace(test->type == PM_TEST_TYPE_INVALID, invalid, ERROR, "The type is invalid");
+    when_true_trace(test->type == PM_TEST_TYPE_INVALID, exit, ERROR, "The type is invalid");
 
     if(test->type != PM_TEST_TYPE_CUSTOM) {
-        when_true_trace((test->subject == NULL) || (test->subject[0] == '\0'), invalid, ERROR, "The Subject is empty");
+        when_true_trace((test->subject == NULL) || (test->subject[0] == '\0'), exit, ERROR, "The Subject is empty");
     } else {
-        when_false_trace(script_exists, invalid, ERROR, "The script '%s' does not exist", script);
+        when_false_trace(script_exists, exit, ERROR, "The script '%s' does not exist", script);
     }
 
     when_true_trace(((test->fail_action == NULL) ||
-                     ((strcmp(test->fail_action, "REBOOT") != 0) &&
-                      (strcmp(test->fail_action, "NO_ACTION") != 0) &&
-                      (strcmp(test->fail_action, "RESTART") != 0)))
-                    && !script_exists, invalid, ERROR, "The script '%s' does not exist", script);
-    when_true_trace((test->funcs->validate != NULL) && !test->funcs->validate(test), invalid, ERROR, "The validate function is not defined");
+                     ((strcmp(test->fail_action, PM_FAIL_ACTION_REBOOT) != 0) &&
+                      (strcmp(test->fail_action, PM_FAIL_ACTION_NO_ACTION) != 0) &&
+                      (strcmp(test->fail_action, PM_FAIL_ACTION_RESTART) != 0)))
+                    && !script_exists, exit, ERROR, "The script '%s' does not exist", script);
+    when_true_trace((test->funcs->validate != NULL) && !test->funcs->validate(test), exit, ERROR, "The validate function is not defined");
     valid_conf = true;
-invalid:
+exit:
     test->valid_conf = valid_conf;
 
     return valid_conf;

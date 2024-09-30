@@ -287,6 +287,110 @@ void test_check_types_failaction(UNUSED void** state) {
     amxc_var_clean(&ret_var);
 }
 
+void test_check_types_failaction_and_reboot(UNUSED void** state) {
+    amxd_dm_t* dm = get_dm();
+    amxo_parser_t* parser = processmonitor_get_parser();
+    amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
+    processmonitor_t* pm = pm_get_process_monitor();
+    int rv = -1;
+    amxc_var_t ret;
+    amxc_var_t ret_var;
+    amxc_var_t* pm_var = NULL;
+    amxd_trans_t trans;
+    unsigned int cycle_duration = 120;
+    amxd_object_t* test_obj_process = NULL;
+    amxd_object_t* test_obj_custom = NULL;
+
+    assert_non_null(dm);
+    assert_non_null(parser);
+    assert_non_null(bus_ctx);
+
+    amxc_var_init(&ret);
+    amxc_var_init(&ret_var);
+
+    rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
+    assert_int_equal(rv, 0);
+    pm_var = amxc_var_get_first(amxc_var_get_first(&ret_var));
+    assert_non_null(pm_var);
+
+    cycle_duration = GET_UINT32(pm_var, "CycleDuration");
+
+    // get objects for each test
+    amxc_llist_for_each(lit, &(pm->tests)) {
+        char* name = NULL;
+        test_t* temp_test = amxc_llist_it_get_data(lit, test_t, it);
+        name = amxd_object_get_value(cstring_t, temp_test->object, "Name", NULL);
+
+        if(strcmp(name, "lucky") == 0) {
+            test_obj_process = temp_test->object;
+        }
+
+        if(strcmp(name, "dummy") == 0) {
+            test_obj_custom = temp_test->object;
+        }
+
+        free(name);
+    }
+
+    assert_non_null(test_obj_process);
+    assert_non_null(test_obj_custom);
+
+    // force restart of timer_test
+    pm->testing_active = false;
+
+    assert_int_equal(amxb_call(bus_ctx, "ProcessMonitor.Test.2", "reset", NULL, &ret, 5), 0);
+    assert_int_equal(amxb_call(bus_ctx, "ProcessMonitor.Test.3", "reset", NULL, &ret, 5), 0);
+
+    // set tests in failing state
+    amxd_trans_init(&trans);
+    // process
+    amxd_trans_select_pathf(&trans, "ProcessMonitor.Test.2");
+    amxd_trans_set_value(cstring_t, &trans, "Subject", "4444");
+    amxd_trans_set_value(uint32_t, &trans, "MaxFailNum", 2);
+    assert_int_equal(amxd_trans_apply(&trans, dm), amxd_status_ok);
+    amxd_trans_clean(&trans);
+
+    handle_events();
+
+    // custom
+    set_custom_return(false);
+
+    // loop on test execution and check fail values
+    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+
+    assert_true(amxd_object_get_value(uint32_t, test_obj_process, "NumFailed", NULL) >= 1);
+    assert_true(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailed", NULL) >= 1);
+
+    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+
+    assert_true(amxd_object_get_value(uint32_t, test_obj_process, "NumFailed", NULL) >= 2);
+    assert_true(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailed", NULL) >= 2);
+
+    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+
+    // check failactions
+    // (the fails on duration get triggered directly on health "Bad", time_t now stays the same)
+    assert_int_equal(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL), 1);
+    assert_int_equal(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailActions", NULL), 0);
+
+    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+    assert_int_equal(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL), 2);
+
+    expect_string(__wrap_amxb_call, object, "Device.");
+    expect_string(__wrap_amxb_call, method, "Reboot");
+    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+
+    // Simulate reboot
+    assert_int_equal(amxp_timer_stop(pm->reboot), 0);
+    amxc_ts_parse(&pm->reboot_start, "2224-02-22T17:55:31Z", 20);
+    pm->reboot_stage = PM_REBOOT_STAGE_NONE;
+
+    assert_int_equal(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL), 2);
+
+    amxc_var_clean(&ret_var);
+    amxc_var_clean(&ret);
+}
+
 void test_check_types_timeout(UNUSED void** state) {
     amxd_dm_t* dm = get_dm();
     amxo_parser_t* parser = processmonitor_get_parser();

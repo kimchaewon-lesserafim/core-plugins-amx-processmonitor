@@ -16,6 +16,7 @@ object ProcessMonitor {
             %persistent string Subject = "";
             %persistent int32 MaxFailNum = -1;
             %persistent int32 MaxFailDuration = -1;
+            %persistent uint32 RebootAfterRestartThreshold = 0;
             %persistent string FailAction = "REBOOT";
             %read-only datetime LastCheck;
             %read-only datetime LastSuccess;

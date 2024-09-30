@@ -63,12 +63,11 @@
 #ifndef __TEST__H__
 #define __TEST__H__
 
-#define UNUSED __attribute__((unused))
-
 int test_setup(void** state);
-void test_check_create_types(UNUSED void** state);
-void test_check_types_failaction(UNUSED void** state);
-void test_check_types_timeout(UNUSED void** state);
+void test_check_create_types(void** state);
+void test_check_types_failaction(void** state);
+void test_check_types_failaction_and_reboot(void** state);
+void test_check_types_timeout(void** state);
 int test_teardown(void** state);
 
 #endif // __TEST__H__

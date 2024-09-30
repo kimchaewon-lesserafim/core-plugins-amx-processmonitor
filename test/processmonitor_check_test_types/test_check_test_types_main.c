@@ -71,6 +71,7 @@ int main(void) {
         cmocka_unit_test(test_check_create_types),
         cmocka_unit_test(test_check_types_failaction),
         cmocka_unit_test(test_check_types_timeout),
+        cmocka_unit_test(test_check_types_failaction_and_reboot),
     };
     return cmocka_run_group_tests(tests, test_setup, test_teardown);
 }

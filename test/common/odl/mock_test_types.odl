@@ -9,6 +9,8 @@ object ProcessMonitor {
     %persistent uint32 TestCustomTimeout {
         default 5000;
     }
+    %persistent %read-only datetime LastReboot;
+    %persistent %read-only string RebootReason = "Unknown";
     %persistent uint32 MaxReboots = 3;
     object Test[] {
             on event "dm:instance-added" call pm_test_added;

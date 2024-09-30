@@ -6,6 +6,7 @@ OBJECTS = $(addprefix $(OBJDIR)/,$(notdir $(SOURCES:.c=.o)))
 
 WRAP_FUNC=-Wl,--wrap=
 MOCK_WRAP=amxp_subproc_start \
+          amxb_call \
           pm_validate_test \
           pm_perform_test \
           stat \

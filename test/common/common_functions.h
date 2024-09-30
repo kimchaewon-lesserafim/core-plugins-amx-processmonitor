@@ -66,6 +66,7 @@
 #define BAD_ODL_CONFIG "../common/odl/mock_bad_conf.odl"
 #define TYPES_ODL_CONFIG "../common/odl/mock_test_types.odl"
 #define BASE_CONFIG "../common/odl/mock.odl"
+#define MOCK_DEVICE_ODL "../common/odl/mock_device.odl"
 
 void handle_events(void);
 

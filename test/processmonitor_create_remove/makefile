@@ -17,7 +17,8 @@ MOCK_WRAP=amxp_timer_new \
           amxp_subproc_start \
           amxp_subproc_is_running \
           amxp_subproc_wait \
-          amxp_subproc_kill
+          amxp_subproc_kill \
+          amxb_call
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))
 

@@ -92,6 +92,7 @@ int test_setup(void** state) {
 
     test_setup_parse_odl(BASE_CONFIG);
     test_setup_parse_odl(BAD_ODL_CONFIG);
+    test_setup_parse_odl(MOCK_DEVICE_ODL);
 
     assert_int_equal(_processmonitor_main(AMXO_START, dm, parser), 0);
     handle_events();

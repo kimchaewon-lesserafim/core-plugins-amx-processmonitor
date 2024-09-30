@@ -59,30 +59,98 @@
 ** POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
+#include "mock_amx.h"
+#include "processmonitor.h"
 
-#ifndef __MOCK_AMXP_H__
-#define __MOCK_AMXP_H__
+#include <amxc/amxc_macros.h>
 
-#include <amxc/amxc.h>
-#include <amxp/amxp.h>
-#include <amxp/amxp_timer.h>
+#include <setjmp.h>
+#include <cmocka.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
-// wrapped function
-int __wrap_amxp_timer_new(amxp_timer_t** timer, amxp_timer_cb_t cb, void* priv);
-void __wrap_amxp_timer_delete(amxp_timer_t** timer);
-int __wrap_amxp_timer_start(amxp_timer_t* timer, unsigned int timeout_msec);
-int __wrap_amxp_timer_stop(amxp_timer_t* timer);
-amxp_timer_state_t __wrap_amxp_timer_get_state(amxp_timer_t* timer);
-unsigned int __wrap_amxp_timer_remaining_time(amxp_timer_t* timer);
+// wrapped functions
+int __wrap_amxp_timer_new(amxp_timer_t** timer, amxp_timer_cb_t cb, void* priv) {
+    assert_non_null(timer);
+    assert_non_null(cb);
+    assert_non_null(priv);
 
-int __wrap_amxp_subproc_new(amxp_subproc_t** subproc);
-int __wrap_amxp_subproc_delete(amxp_subproc_t** subproc);
-int __wrap_amxp_subproc_start(amxp_subproc_t* const subproc, char* cmd, ...);
-bool __wrap_amxp_subproc_is_running(const amxp_subproc_t* const subproc);
-int __wrap_amxp_subproc_wait(amxp_subproc_t* subproc, int timeout_msec);
-int __wrap_amxp_subproc_kill(const amxp_subproc_t* const subproc, const int sig);
+    *timer = (amxp_timer_t*) calloc(1, sizeof(amxp_timer_t));
+    (*timer)->priv = priv;
+    (*timer)->cb = cb;
+    (*timer)->state = amxp_timer_off;
 
-// mock function
-void mock_amxp_trigger_timer(amxp_timer_t* timer);
+    return 0;
+}
+void __wrap_amxp_timer_delete(amxp_timer_t** timer) {
+    assert_non_null(timer);
+    free(*timer);
+    *timer = NULL;
+}
 
-#endif // __MOCK_AMXP_H__
+int __wrap_amxp_timer_start(amxp_timer_t* timer, UNUSED unsigned int timeout_msec) {
+    assert_non_null(timer);
+    timer->state = amxp_timer_started;
+    return 0;
+}
+
+int __wrap_amxp_timer_stop(amxp_timer_t* timer) {
+    assert_non_null(timer);
+    timer->state = amxp_timer_off;
+    return 0;
+}
+
+amxp_timer_state_t __wrap_amxp_timer_get_state(amxp_timer_t* timer) {
+    return timer == NULL ? amxp_timer_off : timer->state;
+}
+
+unsigned int __wrap_amxp_timer_remaining_time(UNUSED amxp_timer_t* timer) {
+    return 0;
+}
+
+int __wrap_amxp_subproc_new(UNUSED amxp_subproc_t** subproc) {
+    return 0;
+}
+
+int __wrap_amxp_subproc_delete(UNUSED amxp_subproc_t** subproc) {
+    return 0;
+}
+
+int __wrap_amxp_subproc_start(UNUSED amxp_subproc_t* const subproc, UNUSED char* cmd, ...) {
+    return true;
+}
+
+bool __wrap_amxp_subproc_is_running(UNUSED const amxp_subproc_t* const subproc) {
+    return false;
+}
+
+int __wrap_amxp_subproc_wait(UNUSED amxp_subproc_t* subproc, UNUSED int timeout_msec) {
+    return 0;
+}
+
+int __wrap_amxp_subproc_kill(UNUSED const amxp_subproc_t* const subproc, UNUSED const int sig) {
+    return 0;
+}
+
+int __wrap_amxb_call(amxb_bus_ctx_t* const bus_ctx, const char* object, const char* method, amxc_var_t* args, amxc_var_t* ret, int timeout) {
+    assert_non_null(bus_ctx);
+    assert_non_null(object);
+    assert_non_null(method);
+
+    if(strcmp(object, "Device.") == 0) {
+        check_expected(object);
+        check_expected(method);
+        assert_non_null(args);
+        assert_non_null(ret);
+        return 0;
+    }
+
+    return __real_amxb_call(bus_ctx, object, method, args, ret, timeout);
+}
+
+// mock functions
+void mock_amxp_trigger_timer(amxp_timer_t* timer) {
+    assert_false(timer->state == amxp_timer_off);
+    timer->cb(timer, timer->priv);
+}

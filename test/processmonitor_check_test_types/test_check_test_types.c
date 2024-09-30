@@ -93,6 +93,7 @@ int test_setup(void** state) {
 
     test_setup_parse_odl(BASE_CONFIG);
     test_setup_parse_odl(TYPES_ODL_CONFIG);
+    test_setup_parse_odl(MOCK_DEVICE_ODL);
 
     assert_int_equal(_processmonitor_main(AMXO_START, dm, parser), 0);
     handle_events();
@@ -242,13 +243,20 @@ void test_check_types_failaction(UNUSED void** state) {
     assert_true(amxd_object_get_value(uint32_t, test_obj_process, "NumFailed", NULL) >= 2);
     assert_true(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailed", NULL) >= 2);
 
+    expect_string(__wrap_amxb_call, object, "Device.");
+    expect_string(__wrap_amxb_call, method, "Reboot");
     amxut_timer_go_to_future_ms(cycle_duration * 1000);
+
+    // Simulate reboot
+    assert_int_equal(amxp_timer_stop(pm->reboot), 0);
+    amxc_ts_parse(&pm->reboot_start, "2224-02-22T17:55:31Z", 20);
+    pm->reboot_stage = PM_REBOOT_STAGE_NONE;
 
     // check failactions
     // (the fails on duration get triggered directly on health "Bad", time_t now stays the same)
     assert_true(amxd_object_get_value(uint32_t, test_obj_plugin, "NumFailActions", NULL) >= 1);
-    assert_true(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL) == 0);
-    assert_true(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailActions", NULL) == 0);
+    assert_int_equal(amxd_object_get_value(uint32_t, test_obj_process, "NumFailActions", NULL), 0);
+    assert_int_equal(amxd_object_get_value(uint32_t, test_obj_custom, "NumFailActions", NULL), 0);
 
     last_fail_reason = amxd_object_get_value(cstring_t, test_obj_plugin, "LastFailReason", NULL);
     assert_string_equal(last_fail_reason, "Error_OccurencesTestFailed");

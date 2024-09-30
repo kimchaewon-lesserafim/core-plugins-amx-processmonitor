@@ -148,6 +148,7 @@ struct test_t {
     unsigned int test_interval_multiplier;
     unsigned int current_test_interval;
     int test_reset_interval;
+    uint32_t reboot_after_restart_threshold;
     amxc_ts_t last_check;
     amxc_ts_t last_success;
     amxc_ts_t failed_since;

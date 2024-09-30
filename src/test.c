@@ -194,23 +194,32 @@ exit:
 
 static void pm_execute_action_restart(test_t* test, amxc_ts_t ts_now) {
     uint32_t num = 0;
-    amxc_string_t cmd;
+    amxc_string_t buffer;
 
-    amxc_string_init(&cmd, 0);
+    amxc_string_init(&buffer, 0);
 
     when_null(test, exit);
-    when_true_trace(amxp_subproc_is_running(test->fail_process), exit, WARNING, "Should execute action RESTART but the previous iteration is still running");
+    when_true_trace(amxp_subproc_is_running(test->fail_process), exit, WARNING, "Should execute action " PM_FAIL_ACTION_RESTART " but the previous iteration is still running");
 
     num = amxd_object_get_value(uint32_t, test->object, "NumFailActions", NULL);
-    amxc_string_setf(&cmd, "/etc/init.d/%s restart", test->name);
 
-    SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", amxc_string_get(&cmd, 0));
-    pm_set_fail_actions_param(test->object, num + 1, ts_now);
-    amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", amxc_string_get(&cmd, 0), NULL);
+    if((test->reboot_after_restart_threshold > 0) && (num >= test->reboot_after_restart_threshold)) {
+        SAH_TRACEZ_WARNING(ME, "Executing reboot");
+        amxc_string_setf(&buffer, "Test '%s' failed too often", test->name);
+
+        pm_perform_reboot(test->pm, amxc_string_get(&buffer, 0), ts_now);
+    } else {
+        amxc_string_setf(&buffer, "/etc/init.d/%s restart", test->name);
+
+        SAH_TRACEZ_WARNING(ME, "Executing fail action: '%s'", amxc_string_get(&buffer, 0));
+        pm_set_fail_actions_param(test->object, num + 1, ts_now);
+        amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", amxc_string_get(&buffer, 0), NULL);
+    }
+
     test->fail_action_executed = true;
 
 exit:
-    amxc_string_clean(&cmd);
+    amxc_string_clean(&buffer);
 }
 
 static void pm_execute_action_other(test_t* test, amxc_ts_t ts_now, UNUSED const char* action) {
@@ -693,6 +702,7 @@ void _pm_test_added(UNUSED const char* const sig_name,
     pm_update_uint32_value(&test->test_interval, amxd_object_get_value(int32_t, test->object, "TestInterval", NULL));
     pm_update_uint32_value(&test->test_interval_multiplier, amxd_object_get_value(uint32_t, test->object, "TestIntervalMultiplier", NULL));
     pm_update_int32_value(&test->test_reset_interval, amxd_object_get_value(int32_t, test->object, "TestResetInterval", NULL));
+    pm_update_uint32_value(&test->reboot_after_restart_threshold, amxd_object_get_value(uint32_t, test->object, "RebootAfterRestartThreshold", NULL));
 
     test->active = false;
 
@@ -789,6 +799,7 @@ void _pm_test_changed(UNUSED const char* const sig_name,
     changed |= pm_update_uint32_value(&test->test_interval, amxd_object_get_value(int32_t, test->object, "TestInterval", NULL));
     changed |= pm_update_uint32_value(&test->test_interval_multiplier, amxd_object_get_value(uint32_t, test->object, "TestIntervalMultiplier", NULL));
     changed |= pm_update_int32_value(&test->test_reset_interval, amxd_object_get_value(int32_t, test->object, "TestResetInterval", NULL));
+    changed |= pm_update_uint32_value(&test->reboot_after_restart_threshold, amxd_object_get_value(uint32_t, test->object, "RebootAfterRestartThreshold", NULL));
 
     if(changed) {
         pm_reload_test(test, old_type);

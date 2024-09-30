@@ -89,6 +89,12 @@
              */
             %persistent string Subject = "";
             /**
+             * Amount of times the test fails before a reboot is triggered.
+             * When set to 0 no reboot is triggered.
+             * @version 1.0
+             */
+            %persistent uint32 RebootAfterRestartThreshold = 0;
+            /**
              * Maximum number of allowed failed results before action is undertaken.
              * If set to -1 then this is ignored.
              * @version 1.0

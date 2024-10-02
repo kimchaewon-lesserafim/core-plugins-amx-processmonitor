@@ -1,3 +1,9 @@
+amx-processmonitor (0.2.7) unstable; urgency=medium
+
+  * - Failure Action reason
+
+ -- SAH bot <sahbot@softathome.com>  Wed, 02 Oct 2024 18:47:36 +0000
+
 amx-processmonitor (0.2.6) unstable; urgency=medium
 
   * [AppArmor] Create AppAmor profile for plugins

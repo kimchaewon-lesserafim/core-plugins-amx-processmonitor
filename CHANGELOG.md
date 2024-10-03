@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.8 - 2024-10-03(08:34:19 +0000)
+
+### Other
+
+- - CPE reboot after n retry
+
 ## Release v0.2.7 - 2024-10-02(18:47:35 +0000)
 
 ### Other

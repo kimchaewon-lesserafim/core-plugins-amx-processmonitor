@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.9 - 2025-02-21(12:53:27 +0000)
+
+### Other
+
+- - [ProcessMonitor] LastFailReason is reset to Error_None when test is good again
+- adapt synt to prpl-foundation
+
 ## Release v0.2.8 - 2024-10-03(08:34:19 +0000)
 
 ### Other

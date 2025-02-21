@@ -413,7 +413,7 @@ void test_max_fail_duration(UNUSED void** state) {
     assert_int_equal(test_interval, 3);
     assert_int_equal(cur_test_interval, 6);
     assert_int_equal(num_fail_actions, 0);
-    assert_string_equal(last_fail_reason, "Error_None");
+    assert_string_equal(last_fail_reason, "Error_OccurencesTestFailed");
     free(last_fail_reason);
 
     rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);

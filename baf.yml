@@ -1,0 +1,81 @@
+name: amx-processmonitor
+
+short_description: "monitor processes"
+long_description: ""
+
+type: plugin
+category: amx
+
+urls:
+  opensource: "https://gitlab.com/prpl-foundation/components/core/plugins/amx-processmonitor"
+
+licenses:
+- name: "BSD-2-Clause-Patent"
+
+configs:
+  CONFIG_SAH_AMX_PROCESSMONITOR:
+    super: True
+    default: y
+    type: bool
+    description: "Build processmonitor plugin"
+
+makefiles:
+  compile:
+    - directory: "src"
+  clean:
+    - directory: "src"
+    - directory: "test"
+  test:
+    - directory: "test"
+      target: "run"
+    - directory: "test"
+      target: "coverage"
+
+artifacts:
+- source: "output/$(MACHINE)/$(COMPONENT).so"
+  destination: "/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so"
+  permissions: "0644"
+  version: False
+- source: "odl/$(COMPONENT).odl"
+  destination: "/etc/amx/$(COMPONENT)/$(COMPONENT).odl"
+  permissions: "0644"
+- source: "odl/$(COMPONENT)_definition.odl"
+  destination: "/etc/amx/$(COMPONENT)/$(COMPONENT)_definition.odl"
+  permissions: "0644"
+- source: "odl/defaults.d/*.odl"
+  destination: "/etc/amx/$(COMPONENT)/defaults.d/"
+  permissions: "0644"
+- source: "$(BINDIR)/amxrt"
+  destination: "$(BINDIR)/$(COMPONENT)"
+  symbolic: "True"
+- source: "scripts/$(COMPONENT).sh"
+  destination: "$(INITDIR)/$(COMPONENT)"
+  permissions: "0755"
+  init:
+    start: "99"
+    stop: "00"
+
+dependencies:
+  compile:
+  - name: "libamxb"
+    min: "*"
+  - name: "libamxc"
+    min: "*"
+  - name: "libamxp"
+    min: "*"
+  - name: "libamxd"
+    min: "*"
+  - name: "libamxo"
+    min: "*"
+  - name: "libsahtrace"
+    min: "*"
+  runtime:
+  - name: "libamxb"
+  - name: "libamxc"
+  - name: "libamxp"
+  - name: "libamxd"
+  - name: "libamxo"
+  - name: "libsahtrace"
+
+doc:
+  parser: "amx"

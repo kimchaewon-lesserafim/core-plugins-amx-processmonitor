@@ -152,6 +152,15 @@ static void pm_process_release(test_t* test) {
     test->pid = NULL;
 }
 
+static void pm_process_initialize(test_t* test) {
+    SAH_TRACEZ_INFO(ME, "Initialize process test '%s'", test->name);
+    if(!pm_has_pid(test)) {
+        amxp_timer_start(test->timer_init, amxd_object_get_value(uint32_t, test->object, "TestInitTimeout", NULL) * 1000);
+    } else {
+        pm_set_initialized(test);
+    }
+}
+
 static bool pm_process_perform(test_t* test) {
     SAH_TRACEZ_NOTICE(ME, "Verifying process test '%s', PID is '%s'", test->name, test->subject);
 
@@ -182,6 +191,7 @@ static test_functions_t process_funcs =
     .provide = pm_process_provide,
     .release = pm_process_release,
     .perform = pm_process_perform,
+    .initialize = pm_process_initialize,
 };
 
 void pm_set_process_functions(test_t* test) {

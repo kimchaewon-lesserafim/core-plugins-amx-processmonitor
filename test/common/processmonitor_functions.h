@@ -63,6 +63,7 @@
 #include "processmonitor.h"
 
 void __wrap_pm_perform_test(test_t* test);
+void __wrap_pm_initialize_test(test_t* test);
 void set_custom_return(bool ret);
 
 #endif // __PROCESSMONITOR_FUNCTIONS_H__

@@ -9,6 +9,7 @@ MOCK_WRAP=amxp_subproc_start \
           amxb_call \
           pm_validate_test \
           pm_perform_test \
+          pm_initialize_test \
           stat \
           system
 

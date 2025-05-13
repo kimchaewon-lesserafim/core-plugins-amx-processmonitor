@@ -14,6 +14,7 @@ MOCK_WRAP=amxp_subproc_new \
           amxb_call \
           pm_validate_test \
           pm_perform_test \
+          pm_initialize_test \
           time \
           amxc_ts_now
 

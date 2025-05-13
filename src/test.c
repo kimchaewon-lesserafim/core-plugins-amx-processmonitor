@@ -307,6 +307,21 @@ exit:
     return fail_reason;
 }
 
+static void pm_test_init_timed_out(UNUSED amxp_timer_t* timer, void* userdata) {
+    test_t* test = (test_t*) userdata;
+
+    when_null_trace(test, exit, ERROR, "Test timed out but no userdata provided");
+
+    if(test->funcs->init_timed_out != NULL) {
+        test->funcs->init_timed_out(test);
+    }
+
+    pm_set_initialized(test);
+
+exit:
+    return;
+}
+
 static void pm_test_timed_out(UNUSED amxp_timer_t* timer, void* userdata) {
     test_t* test = (test_t*) userdata;
 
@@ -362,7 +377,7 @@ static void pm_validate_test(test_t* test) {
     if(pm_check_config_validity(test, script_exists, script) == false) {
         amxd_trans_set_value(cstring_t, &trans, "Health", "Bad configuration");
     } else {
-        amxd_trans_set_value(cstring_t, &trans, "Health", "Awaiting check");
+        amxd_trans_set_value(cstring_t, &trans, "Health", "Awaiting initialization");
     }
 
     update_current_test_interval(test);
@@ -407,7 +422,17 @@ static test_t* pm_create_test(processmonitor_t* pm, amxd_object_t* object) {
         goto exit;
     }
 
+    if(amxp_timer_new(&(test->timer_init), pm_test_init_timed_out, test) != 0) {
+        SAH_TRACEZ_ERROR(ME, "Unable to create Test Initialization timer");
+        amxp_timer_delete(&(test->timer_check));
+        amxp_subproc_delete(&(test->fail_process));
+        free(test);
+        test = NULL;
+        goto exit;
+    }
+
     test->name = amxd_object_get_value(cstring_t, object, "Name", NULL);
+    test->initialized = false;
     test->recovery = false;
     test->pm = pm;
     test->object = object;
@@ -440,6 +465,7 @@ void pm_release_test(test_t* test) {
     amxp_subproc_delete(&(test->fail_process));
 
     amxp_timer_delete(&(test->timer_check));
+    amxp_timer_delete(&(test->timer_init));
 
     if(test->valid_conf) {
         test->valid_conf = false;
@@ -471,6 +497,9 @@ bool pm_check_if_perform_test(test_t* test) {
     bool ret = false;
 
     when_null_trace(test, exit, WARNING, "Test is NULL");
+
+    // check if the test is initialized
+    when_false_trace(test->initialized, exit, ERROR, "Test '%s' is not yet initialized", test->name);
 
     // check if the test should be performed
     time(&now);
@@ -524,6 +553,40 @@ exit:
     return ret;
 }
 
+void pm_initialize_test(test_t* test) {
+    uint32_t test_init_timeout = amxd_object_get_value(uint32_t, test->object, "TestInitTimeout", NULL);
+
+    when_true(test->initialized, exit);
+    when_true(amxp_timer_remaining_time(test->timer_init) != 0, exit);
+
+    if(test_init_timeout == 0) {
+        // No initialization time set
+        pm_set_initialized(test);
+    } else {
+        if(test->funcs->initialize != NULL) {
+            test->funcs->initialize(test);
+        } else {
+            amxp_timer_start(test->timer_init, test_init_timeout * 1000);
+        }
+    }
+
+exit:
+    return;
+}
+
+void pm_set_initialized(test_t* test) {
+    amxd_trans_t trans;
+
+    SAH_TRACEZ_INFO(ME, "Test '%s' initialized", test->name);
+    test->initialized = true;
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_object(&trans, test->object);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(cstring_t, &trans, "Health", "Awaiting check");
+    amxd_trans_clean(&trans);
+}
+
 void pm_perform_test(test_t* test) {
     SAH_TRACEZ_INFO(ME, "Performing test '%s'", test->name);
 
@@ -550,6 +613,7 @@ void pm_perform_test(test_t* test) {
     }
 
     if(test->has_result) {
+        amxp_timer_stop(test->timer_check);
         pm_handle_result(test);
     }
 }
@@ -741,6 +805,8 @@ static void pm_reload_test(test_t* test, int old_type) {
 
         test->active = false;
     }
+
+    test->initialized = false;
 
     if(old_type != test->type) {
         if(test->funcs->release != NULL) {

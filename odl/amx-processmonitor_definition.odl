@@ -62,12 +62,13 @@
              * Health of the test.
              * - Good: the test succeeded
              * - Bad: the test failed
+             * - Awaiting initialization: the test has not been initialized yet
              * - Awaiting check: the test has not been checked yet since start or reconfiguration
              * - Bad configuration: the configuration is not valid
              * @version 1.0
              */
             %read-only string Health {
-                on action validate call check_enum ["Good", "Bad", "Awaiting check", "Bad configuration"];
+                on action validate call check_enum ["Good", "Bad", "Awaiting initialization", "Awaiting check", "Bad configuration"];
                 default "Bad configuration";
             }
             /**
@@ -194,6 +195,14 @@
             * @version 1.0
             */
             %persistent int32 TestResetInterval = 3600;
+
+            /**
+            * The maximum time in seconds a test initialization could take before the test is performed.
+            * If the test type is a plugin, then initialization ends as soon as the plugin is available on the bus or after TestInitTimeout seconds.
+            * if the test type is a process, then initialization ends immediatly if the process is already running or after TestInitTimeout seconds.
+            * @version 1.0
+            */
+            %protected %persistent uint32 TestInitTimeout = 20;
         }
     }
 }

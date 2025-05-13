@@ -124,7 +124,7 @@ void test_check_test(UNUSED void** state) {
 
     amxc_var_init(&ret_var);
 
-    amxut_dm_assert_str("ProcessMonitor.Test.1.", "Health", "Awaiting check");
+    amxut_dm_assert_str("ProcessMonitor.Test.1.", "Health", "Awaiting initialization");
 
     rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);

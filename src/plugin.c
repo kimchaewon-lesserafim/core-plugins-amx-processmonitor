@@ -58,6 +58,7 @@
 #include "processmonitor.h"
 
 static bool pm_plugin_stop(test_t* test);
+static void pm_plugin_init_timed_out(test_t* test);
 
 static void pm_plugin_test_done_handler(UNUSED const amxb_bus_ctx_t* bus_ctx,
                                         amxb_request_t* request,
@@ -105,36 +106,102 @@ static void pm_plugin_release(test_t* test) {
     pm_plugin_stop(test);
 }
 
+static void object_wait_done_cb(UNUSED const char* const signal,
+                                UNUSED const amxc_var_t* const data,
+                                void* const priv) {
+    test_t* test = (test_t*) priv;
+    amxp_timer_stop(test->timer_init);
+    amxp_slot_disconnect_with_priv(NULL, object_wait_done_cb, test);
+    pm_set_initialized(test);
+}
+
+static void pm_plugin_init_timed_out(test_t* test) {
+    amxp_slot_disconnect_with_priv(NULL, object_wait_done_cb, test);
+}
+
+static void pm_plugin_initialize(test_t* test) {
+    amxc_string_t wait_expr;
+    amxb_bus_ctx_t* bus_ctx = NULL;
+    int rv = -1;
+
+    SAH_TRACEZ_INFO(ME, "Initialize plugin test '%s'", test->name);
+
+    amxc_string_init(&wait_expr, 0);
+
+    bus_ctx = amxb_be_who_has(test->subject);
+    if(bus_ctx == NULL) {
+        amxp_timer_start(test->timer_init, amxd_object_get_value(uint32_t, test->object, "TestInitTimeout", NULL) * 1000);
+
+        amxc_string_setf(&wait_expr, "^wait:%s.$", test->subject);
+        amxc_string_replace(&wait_expr, ".", "\\.", UINT32_MAX);
+        rv = amxp_slot_connect_filtered(NULL, amxc_string_get(&wait_expr, 0), NULL, object_wait_done_cb, test);
+        when_failed_trace(rv, exit, ERROR, "Failed to connect to %s", test->subject);
+        rv = amxb_wait_for_object(test->subject);
+        when_failed_trace(rv, exit, ERROR, "Failed to wait for %s", test->subject);
+    } else {
+        pm_set_initialized(test);
+    }
+
+exit:
+    amxc_string_clean(&wait_expr);
+    return;
+}
+
+static void object_wait_done_perform_cb(UNUSED const char* const signal, UNUSED const amxc_var_t* const data, void* const priv) {
+    test_t* test = (test_t*) priv;
+    amxb_bus_ctx_t* bus_ctx = NULL;
+
+    amxp_slot_disconnect_with_priv(NULL, object_wait_done_perform_cb, test);
+    when_not_null_trace(test->req, exit, ERROR, "Environment is not ok to perform test");
+
+    bus_ctx = amxb_be_who_has(test->subject);
+    when_null_trace(bus_ctx, exit, ERROR, "No bus ctx for plugin test '%s'", test->name);
+
+    test->req = amxb_async_call(bus_ctx, test->subject, "_get", NULL, pm_plugin_test_done_handler, test);
+    when_null_trace(test->req, exit, ERROR, "Failed to verify plugin test '%s'", test->name);
+
+exit:
+    return;
+}
+
 static bool pm_plugin_perform(test_t* test) {
     amxb_bus_ctx_t* bus_ctx = NULL;
+    amxc_string_t wait_expr;
+    bool rv = false;
+
     SAH_TRACEZ_NOTICE(ME, "Verifying plugin test '%s', path is '%s'", test->name, test->subject);
 
-    if(test->req != NULL) {
-        SAH_TRACEZ_ERROR(ME, "Environment is not ok to perform test");
-        return false;
-    }
+    amxc_string_init(&wait_expr, 0);
 
     amxp_timer_start(test->timer_check, amxd_object_get_value(uint32_t, test->pm->object, "TestPluginTimeout", NULL));
     bus_ctx = amxb_be_who_has(test->subject);
     if(bus_ctx == NULL) {
-        SAH_TRACEZ_ERROR(ME, "No bus ctx for plugin test '%s'", test->name);
-        return false;
+        amxc_string_setf(&wait_expr, "^wait:%s.$", test->subject);
+        amxc_string_replace(&wait_expr, ".", "\\.", UINT32_MAX);
+        rv = amxp_slot_connect_filtered(NULL, amxc_string_get(&wait_expr, 0), NULL, object_wait_done_perform_cb, test);
+        when_failed_trace(rv, exit, ERROR, "Failed to connect to %s", test->subject);
+        rv = amxb_wait_for_object(test->subject);
+        when_failed_trace(rv, exit, ERROR, "Failed to wait for %s", test->subject);
+    } else {
+        when_not_null_trace(test->req, exit, ERROR, "Environment is not ok to perform test");
+        test->req = amxb_async_call(bus_ctx, test->subject, "_get", NULL, pm_plugin_test_done_handler, test);
+        when_null_trace(test->req, exit, ERROR, "Failed to verify plugin test '%s'", test->name);
     }
 
-    test->req = amxb_async_call(bus_ctx, test->subject, "_get", NULL, pm_plugin_test_done_handler, test);
+    rv = true;
 
-    if(test->req == NULL) {
-        SAH_TRACEZ_WARNING(ME, "Failed to verify plugin test '%s'", test->name);
-        return false;
-    }
-
-    return true;
+exit:
+    amxc_string_clean(&wait_expr);
+    return rv;
 }
 
 static bool pm_plugin_stop(test_t* test) {
     SAH_TRACEZ_NOTICE(ME, "Stop verification of plugin test '%s'", test->name);
 
     amxp_timer_stop(test->timer_check);
+    amxp_timer_stop(test->timer_init);
+    amxp_slot_disconnect_with_priv(NULL, object_wait_done_cb, test);
+    amxp_slot_disconnect_with_priv(NULL, object_wait_done_perform_cb, test);
     amxb_close_request(&(test->req));
     test->req = NULL;
 
@@ -142,7 +209,9 @@ static bool pm_plugin_stop(test_t* test) {
 }
 
 static void pm_plugin_timed_out(test_t* test) {
+    amxp_slot_disconnect_with_priv(NULL, object_wait_done_perform_cb, test);
     amxb_close_request(&(test->req));
+
     test->req = NULL;
 
     SAH_TRACEZ_WARNING(ME, "Plugin test '%s' timed out on verification", test->name);
@@ -156,9 +225,11 @@ static test_functions_t plugin_funcs =
 {
     .provide = pm_plugin_provide,
     .release = pm_plugin_release,
+    .initialize = pm_plugin_initialize,
     .perform = pm_plugin_perform,
     .stop = pm_plugin_stop,
     .timed_out = pm_plugin_timed_out,
+    .init_timed_out = pm_plugin_init_timed_out,
 };
 
 void pm_set_plugin_functions(test_t* test) {

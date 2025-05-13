@@ -309,6 +309,8 @@ void pm_do_test(amxp_timer_t* timer, void* priv) {
     when_null_trace(pm, exit, ERROR, "Programming error, unexpected NULL pointer");
     when_null_trace(pm->next_test, exit, ERROR, "Programming error, unexpected NULL pointer");
 
+    pm_initialize_test(amxc_container_of(pm->next_test, test_t, it));
+
     pm_perform_test(amxc_container_of(pm->next_test, test_t, it));
 
     pm_select_next_test(pm);

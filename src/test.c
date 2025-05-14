@@ -377,7 +377,7 @@ static void pm_validate_test(test_t* test) {
     if(pm_check_config_validity(test, script_exists, script) == false) {
         amxd_trans_set_value(cstring_t, &trans, "Health", "Bad configuration");
     } else {
-        amxd_trans_set_value(cstring_t, &trans, "Health", "Awaiting initialization");
+        amxd_trans_set_value(cstring_t, &trans, "Health", "Initializing");
     }
 
     update_current_test_interval(test);
@@ -583,7 +583,7 @@ void pm_set_initialized(test_t* test) {
     amxd_trans_init(&trans);
     amxd_trans_select_object(&trans, test->object);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_set_value(cstring_t, &trans, "Health", "Awaiting check");
+    amxd_trans_set_value(cstring_t, &trans, "Health", "Checking");
     amxd_trans_clean(&trans);
 }
 

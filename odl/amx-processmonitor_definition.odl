@@ -62,13 +62,13 @@
              * Health of the test.
              * - Good: the test succeeded
              * - Bad: the test failed
-             * - Awaiting initialization: the test has not been initialized yet
-             * - Awaiting check: the test has not been checked yet since start or reconfiguration
+             * - Initializing: the test has not been initialized yet
+             * - Checking: the test has not been checked yet since start or reconfiguration
              * - Bad configuration: the configuration is not valid
              * @version 1.0
              */
             %read-only string Health {
-                on action validate call check_enum ["Good", "Bad", "Awaiting initialization", "Awaiting check", "Bad configuration"];
+                on action validate call check_enum ["Good", "Bad", "Initializing", "Checking", "Bad configuration"];
                 default "Bad configuration";
             }
             /**

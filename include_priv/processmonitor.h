@@ -130,6 +130,7 @@ struct test_t {
     amxc_llist_it_t it;
     amxd_object_t* object;
     struct processmonitor_t* pm;
+    bool initialized;
     bool active;
     bool has_result;
     bool result;
@@ -144,6 +145,7 @@ struct test_t {
     };
     struct test_functions_t* funcs;
     amxp_timer_t* timer_check;
+    amxp_timer_t* timer_init;
     unsigned int test_interval;
     unsigned int test_interval_multiplier;
     unsigned int current_test_interval;
@@ -173,9 +175,11 @@ struct test_functions_t {
     bool (* provide)(struct test_t* test);
     void (* release)(struct test_t* test);
     bool (* validate)(struct test_t* test);
+    void (* initialize)(struct test_t* test);
     bool (* perform)(struct test_t* test);
     bool (* stop)(struct test_t* test);
     void (* timed_out)(struct test_t* test);
+    void (* init_timed_out)(struct test_t* test);
 };
 
 typedef struct processmonitor_t processmonitor_t;
@@ -225,6 +229,8 @@ void _pm_changed(UNUSED const char* const sig_name,
 /* test.c */
 void pm_release_test(test_t* test);
 bool pm_check_if_perform_test(test_t* test);
+void pm_initialize_test(test_t* test);
+void pm_set_initialized(test_t* test);
 void pm_perform_test(test_t* test);
 void pm_handle_result(test_t* test);
 

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.0 - 2025-05-19(08:40:51 +0000)
+
+### Other
+
+- amx process monitor tries to spawn the process before it comes up
+
 ## Release v0.2.9 - 2025-02-21(12:53:27 +0000)
 
 ### Other

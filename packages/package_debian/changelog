@@ -1,3 +1,9 @@
+amx-processmonitor (0.3.0) unstable; urgency=medium
+
+  * amx process monitor tries to spawn the process before it comes up
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 19 May 2025 08:40:51 +0000
+
 amx-processmonitor (0.2.9) unstable; urgency=medium
 
   * - [ProcessMonitor] LastFailReason is reset to Error_None when test is good again

@@ -640,7 +640,6 @@ static void pm_update_test_status_ok(test_t* test, const char* health, amxc_ts_t
     test->num_failed = 0;
 
     amxd_trans_set_value(uint32_t, trans, "NumFailActions", 0);
-    amxd_trans_set_value(cstring_t, trans, "LastFailReason", PM_TEST_FAIL_REASON_TEST_OK);
 
     amxc_ts_to_tm_utc(&test->successful_since, &tm_successful_since);
     successful_since = timegm(&tm_successful_since);

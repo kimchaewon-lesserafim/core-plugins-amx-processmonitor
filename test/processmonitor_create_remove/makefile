@@ -18,7 +18,14 @@ MOCK_WRAP=amxp_timer_new \
           amxp_subproc_is_running \
           amxp_subproc_wait \
           amxp_subproc_kill \
-          amxb_call
+          amxb_call \
+	  amxb_be_who_has \
+	  ubus_connect \
+          ubus_register_subscriber \
+          ubus_subscribe \
+          ubus_lookup_id \
+          ubus_event_handler \
+          ubus_free
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))
 

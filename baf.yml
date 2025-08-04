@@ -70,6 +70,10 @@ dependencies:
     min: "*"
   - name: "libsahtrace"
     min: "*"
+  - name: "libubus"
+    min: "*"
+  - name: "libubox"
+    min: "*"
   runtime:
   - name: "libamxb"
   - name: "libamxc"
@@ -77,6 +81,8 @@ dependencies:
   - name: "libamxd"
   - name: "libamxo"
   - name: "libsahtrace"
+  - name: "libubus"
+  - name: "libubox"
 
 doc:
   parser: "amx"

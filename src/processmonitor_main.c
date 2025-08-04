@@ -62,6 +62,7 @@
 #include "processmonitor.h"
 
 static processmonitor_t processmonitor;
+static processmonitor_bus_ctx_t processmonitor_bus_ctx;
 
 amxd_dm_t* get_dm(void) {
     return processmonitor.dm;
@@ -155,34 +156,68 @@ exit:
     return;
 }
 
-static void pm_update_test_interval(processmonitor_t* pm) {
-    uint32_t old = 0;
-    uint32_t diff = 0;
-    uint32_t rem = 0;
-    uint32_t cycle_duration = 0;
+static void pm_compute_test_interval(processmonitor_t* pm) {
+    struct tm tm_last_check_since;
+    time_t next_check_scheduled;
+    time_t now;
+    uint32_t min_test_interval;
+    test_t* initial_test = NULL;
 
     when_null_trace(pm, exit, ERROR, "PM is NULL");
     when_null_trace(pm->object, exit, ERROR, "PM object is NULL");
 
-    cycle_duration = amxd_object_get_value(uint32_t, pm->object, "CycleDuration", NULL);
-
-    old = pm->test_interval;
-
     if(pm->num_valid_tests == 0) {
         pm->test_interval = 0;
     } else {
-        pm->test_interval = ceil((double) cycle_duration / pm->num_valid_tests);
+	time(&now);
+        amxc_llist_for_each(lit, &(pm->tests)) {
+           test_t* temp_test = amxc_llist_it_get_data(lit, test_t, it);
+           amxc_ts_to_tm_utc(&temp_test->last_check, &tm_last_check_since);
+           next_check_scheduled = timegm(&tm_last_check_since) + temp_test->current_test_interval;
+	   min_test_interval = difftime(next_check_scheduled, now);
+	   if(temp_test->valid_conf && (initial_test == NULL || min_test_interval < pm->test_interval)) {
+	          pm->test_interval  = min_test_interval;
+		  pm->next_test = lit;
+	   }
+	   initial_test = temp_test;
+        }
+	pm->test_interval = (pm->test_interval > 0)?pm->test_interval:PM_DEFAULT_TEST_INTERVAL_TIMER;
     }
 
-    if(pm->testing_active && (amxp_timer_get_state(pm->timer_test) == amxp_timer_running) && (pm->test_interval < old)) {
-        diff = (old - pm->test_interval) * 1000;
-        rem = amxp_timer_remaining_time(pm->timer_test);
+exit:
+    return;
+}
 
-        if(rem > diff) {
-            amxp_timer_start(pm->timer_test, rem - diff);
-        } else {
-            amxp_timer_start(pm->timer_test, 0);
-        }
+void pm_schedule_next_test_with_computed_interval(processmonitor_t* pm) {
+    uint32_t old = 0;
+    uint32_t diff = 0;
+    uint32_t rem = 0;
+
+    when_null_trace(pm, exit, ERROR, "PM is NULL");
+    when_null_trace(pm->object, exit, ERROR, "PM object is NULL");
+
+    old = pm->test_interval;
+    pm_compute_test_interval(pm);
+
+    if(pm->testing_active) {
+       if(amxp_timer_get_state(pm->timer_test) == amxp_timer_running) { 
+          rem = amxp_timer_remaining_time(pm->timer_test);
+          if(old > pm->test_interval) {
+	      diff = (old - pm->test_interval)*1000;
+              if(rem > diff) {
+                 amxp_timer_start(pm->timer_test, rem - diff);
+              } else {
+                 amxp_timer_start(pm->timer_test, 0);
+              }
+          }  
+          else {
+	      diff = (pm->test_interval - old)*1000;
+              amxp_timer_start(pm->timer_test, rem + diff);
+          }
+       }
+       else {
+	  amxp_timer_start(pm->timer_test, pm->test_interval*1000);
+       }
     }
 
 exit:
@@ -192,6 +227,11 @@ exit:
 processmonitor_t* pm_get_process_monitor(void) {
     return &processmonitor;
 }
+
+processmonitor_bus_ctx_t* pm_get_process_monitor_bus_ctx(void) {
+    return &processmonitor_bus_ctx;
+}
+
 
 bool pm_select_next_test(processmonitor_t* pm) {
     bool res = false;
@@ -241,7 +281,7 @@ bool pm_handle_test_update(processmonitor_t* pm, test_t* test) {
         }
     }
 
-    pm_update_test_interval(pm);
+    pm_schedule_next_test_with_computed_interval(pm);
 
     if((&(test->it) == pm->next_test) && (test->valid_conf == false)) {
         pm_select_next_test(pm);
@@ -303,19 +343,92 @@ exit:
     amxd_trans_clean(&trans);
 }
 
+void pm_test_update_process_respawn_params(test_t* test) {
+
+     int rv = -1;
+     amxc_var_t result;
+     amxc_var_t args;
+     amxd_trans_t transaction;
+     int32_t process_respawn_threshold = -1;
+     int32_t process_respawn_retry = -1;
+     int32_t process_respawn_timeout = -1;
+
+     amxc_var_init(&args);
+     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+     amxc_var_add_key(cstring_t, &args, "name", test->name);
+
+     amxc_var_init(&result);
+
+     amxd_trans_init(&transaction);
+     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+
+     amxd_object_t* respawnObj = amxd_object_get_child(test->object, "ProcessRespawnParams");
+     when_null(respawnObj, exit);
+
+     amxd_trans_select_object(&transaction, respawnObj);
+
+     if(test->process_monitor_enabled) {
+        processmonitor_bus_ctx_t* pm_bus_ctx = pm_get_process_monitor_bus_ctx();
+
+	pm_bus_ctx->bus_ctx = amxb_be_who_has("service");
+        when_null_trace(pm_bus_ctx->bus_ctx, exit, ERROR, "Failed to get amx bus ctx for process/service ubus events");
+
+        rv = amxb_call(pm_bus_ctx->bus_ctx, "service.", "list", &args, &result, 5);
+
+        when_failed_trace(rv, exit, ERROR, "Failed to call service.list() for service:%s with error code: %d", test->name, rv);
+        when_null_trace(&result, exit, ERROR, "Failed to fetch the result from ubus call service list for service:%s", test->name);
+
+        amxc_var_t* pm_test_data = amxc_var_get_first(amxc_var_get_first(&result));
+        when_null_trace(pm_test_data, exit, NOTICE, "Procd seems not configured for service:%s", test->name);
+
+        amxc_var_t* pm_respawn_params = GET_ARG(amxc_var_get_first(amxc_var_get_first(pm_test_data)), "respawn");
+        when_null_trace(pm_respawn_params, exit, INFO, "Procd configured but respawn doesnt for service:%s", test->name);
+
+        process_respawn_threshold = GET_INT32(pm_respawn_params, "threshold");
+        process_respawn_timeout =  GET_INT32(pm_respawn_params, "timeout");
+        process_respawn_retry = GET_INT32(pm_respawn_params, "retry");
+     }
+
+     amxd_trans_set_value(int32_t, &transaction, "Threshold", process_respawn_threshold);
+     amxd_trans_set_value(int32_t, &transaction, "Timeout", process_respawn_timeout);
+     amxd_trans_set_value(int32_t, &transaction, "RetryAttempts", process_respawn_retry);
+
+     when_false_trace(amxd_trans_apply(&transaction, get_dm()) == amxd_status_ok, exit, ERROR, "Transaction apply failed for Respawn Params");
+
+exit:
+    amxd_trans_clean(&transaction);
+    amxc_var_clean(&args);
+    amxc_var_clean(&result);
+    return;
+}
+
 void pm_do_test(amxp_timer_t* timer, void* priv) {
+    bool schedule_next_run = false;
+
     processmonitor_t* pm = (processmonitor_t*) priv;
+    amxc_llist_it_t* test = pm->next_test;
 
     when_null_trace(pm, exit, ERROR, "Programming error, unexpected NULL pointer");
-    when_null_trace(pm->next_test, exit, ERROR, "Programming error, unexpected NULL pointer");
+    when_null_trace(test, exit, INFO, "pm->next_test seems to be not available to start pm_do_test");
 
-    pm_initialize_test(amxc_container_of(pm->next_test, test_t, it));
+    // looping through all tests from pm->next_test to initialize & perform their tests
+    for(;test != NULL; test = amxc_llist_it_get_next(test)) {
+	    test_t* cur_test = (test_t*) amxc_container_of(test, test_t, it);
+	    if (!cur_test->active && cur_test->valid_conf) {
+                  pm_initialize_test(cur_test);
+                  pm_perform_test(cur_test);
+		  if(!schedule_next_run && cur_test->trigger_test_interval_compute) {
+			  schedule_next_run = true;
+		  }
+	    }
+    }
 
-    pm_perform_test(amxc_container_of(pm->next_test, test_t, it));
-
-    pm_select_next_test(pm);
-
-    amxp_timer_start(timer, pm->test_interval * 1000);
+    if(schedule_next_run) {
+        pm_schedule_next_test_with_computed_interval(pm);
+    }
+    else {
+        amxp_timer_stop(timer);
+    }
 
 exit:
     return;
@@ -328,8 +441,11 @@ static int32_t initialize(amxd_dm_t* dm, amxo_parser_t* parser) {
     processmonitor.object = amxd_dm_get_object(dm, "ProcessMonitor");
 
     amxc_llist_init(&(processmonitor.tests));
+    res = pm_ubus_subscribe_call(&processmonitor_bus_ctx);
+    when_failed_trace(res, exit, ERROR,  "Failed to subscribe for service/process events via ubus ctx");
 
     when_failed_trace(amxp_timer_new(&processmonitor.timer_test, pm_do_test, &processmonitor), exit, ERROR, "Failed to create timer for do_test");
+
     when_failed_trace(amxp_timer_new(&processmonitor.reboot, pm_do_reboot_stage, &processmonitor), exit, ERROR, "Failed to create timer for do_reboot_stage");
 
     res = 0;
@@ -349,29 +465,13 @@ static int32_t cleanup(void) {
     amxc_llist_clean(&(processmonitor.tests), test_delete);
     processmonitor.dm = NULL;
     processmonitor.parser = NULL;
+    if(processmonitor_bus_ctx.ubus_subscribed) {
+       ubus_unsubscribe(processmonitor_bus_ctx.ubus_ctx, &processmonitor_bus_ctx.subscriber, processmonitor_bus_ctx.subscribe_req_id);
+    }
+    if(processmonitor_bus_ctx.ubus_ctx != NULL) {
+       ubus_free(processmonitor_bus_ctx.ubus_ctx);
+    }
     return 0;
-}
-
-amxd_status_t _pm_write_cycle_duration(amxd_object_t* object,
-                                       amxd_param_t* param,
-                                       amxd_action_t reason,
-                                       const amxc_var_t* const args,
-                                       amxc_var_t* const retval,
-                                       void* priv) {
-    SAH_TRACEZ_IN(ME);
-    amxd_status_t status = amxd_status_ok;
-    processmonitor_t* pm = pm_get_process_monitor();
-
-    when_true_status(reason != action_param_write, exit, status = amxd_status_function_not_implemented);
-
-    // write handler data back to dm object before manipulating it
-    status = amxd_action_param_write(object, param, reason, args, retval, priv);
-
-    pm_update_test_interval(pm);
-
-exit:
-    SAH_TRACEZ_OUT(ME);
-    return status;
 }
 
 amxd_status_t _pm_read_test_interval(UNUSED amxd_object_t* object,
@@ -391,6 +491,7 @@ exit:
     SAH_TRACEZ_OUT(ME);
     return status;
 }
+
 
 int _processmonitor_main(int reason,
                          amxd_dm_t* dm,

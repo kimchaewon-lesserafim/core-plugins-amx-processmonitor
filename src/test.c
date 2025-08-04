@@ -75,15 +75,35 @@
 
 static test_functions_t empty_funcs;
 
+static bool pm_test_process_failure_detected(test_t *test) {
+    //skip Fail reason update with pm_update_status when process_monitor enabled & fail reason is either process - failed or stopped
+    if(test != NULL && test->process_monitor_enabled) {
+	 const char* failReason = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "LastFailReason"));
+	 when_null(failReason, exit);
+         if(!strcmp(failReason, PM_TEST_FAIL_REASON_TEST_PROCESS_FAILED) ||
+			 !strcmp(failReason, PM_TEST_FAIL_REASON_TEST_PROCESS_STOPPED) ||
+			 !strcmp(failReason, PM_TEST_FAIL_REASON_TEST_PROCESS_INSTANCE_STOPPED)) {
+            return true;
+         }
+    }
+exit:
+    return false;
+}
+
+static void reset_test_dm_failure_objs(amxd_trans_t* trans) {
+    amxd_trans_set_value(int32_t, trans, "NumProcessFail", -1);
+    amxd_trans_set_value(int32_t, trans, "MaxNumFailed", 0);
+    amxd_trans_set_value(int32_t, trans, "MaxFailedDuration", 0);
+}
+
 static void update_current_test_interval(test_t* test) {
     unsigned int default_test_interval = 0;
 
     when_null(test, exit);
     // Update current_test_interval only if the test isn't in recovery mode
     when_true(test->recovery, exit);
-
-    default_test_interval = test->pm->test_interval * test->pm->num_valid_tests;
-    test->current_test_interval = MAX(test->test_interval, default_test_interval) * pow(test->test_interval_multiplier, test->num_failed);
+    default_test_interval = (test->test_interval > 0)?test->test_interval:PM_TEST_DEFAULT_CUR_TEST_INTERVAL;
+    test->current_test_interval = default_test_interval * pow(test->test_interval_multiplier, test->num_failed);
 
 exit:
     return;
@@ -113,6 +133,15 @@ static bool pm_update_int32_value(int* current, int new) {
 }
 
 static bool pm_update_uint32_value(unsigned int* current, unsigned int new) {
+    if(*current == new) {
+        return false;
+    }
+
+    *current = new;
+    return true;
+}
+
+static bool pm_update_bool_value(bool* current, bool new) {
     if(*current == new) {
         return false;
     }
@@ -245,7 +274,10 @@ exit:
 
 static void pm_execute_action(test_t* test, bool too_often) {
     const char* action = NULL;
+    amxc_string_t buffer;
     amxc_ts_t ts_now = {0, 0, 0};
+
+    amxc_string_init(&buffer, 0);
 
     when_null(test, exit);
     action = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "FailAction"));
@@ -254,6 +286,14 @@ static void pm_execute_action(test_t* test, bool too_often) {
     amxc_ts_now(&ts_now);
 
     if(strcmp(action, PM_FAIL_ACTION_REBOOT) == 0) {
+        //For Process Monitor Enabled, After Reboot Initiate Service stop in parallel
+        if(test->process_monitor_enabled) {
+            when_true_trace(amxp_subproc_is_running(test->fail_process), exit, WARNING, "the previous iteration is still running");
+            amxc_string_setf(&buffer, "/etc/init.d/%s stop", test->name);
+
+            SAH_TRACEZ_WARNING(ME, "Stopping the service: %s instance as its failure breached MaxFailNum", amxc_string_get(&buffer, 0));
+            amxp_subproc_start(test->fail_process, (char*) "/bin/sh", "-c", amxc_string_get(&buffer, 0), NULL);
+        }
         pm_execute_action_reboot(test, too_often, ts_now);
     } else if(strcmp(action, PM_FAIL_ACTION_NO_ACTION) == 0) {
         pm_execute_action_no_action(test, ts_now);
@@ -264,6 +304,7 @@ static void pm_execute_action(test_t* test, bool too_often) {
     }
 
 exit:
+    amxc_string_clean(&buffer);
     return;
 }
 
@@ -281,7 +322,7 @@ static const char* pm_check_test(test_t* test) {
     max_fail_duration = amxd_object_get_value(int32_t, test->object, "MaxFailDuration", NULL);
 
     if(max_fail_num >= 0) {
-        if((int) amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) >= max_fail_num) {
+        if((int) test->num_failed >= max_fail_num) {
             SAH_TRACEZ_WARNING(ME, "Test '%s' failed too often, executing action", test->name);
             pm_execute_action(test, true);
             fail_reason = PM_TEST_FAIL_REASON_TEST_OCCURENCES;
@@ -380,7 +421,13 @@ static void pm_validate_test(test_t* test) {
         amxd_trans_set_value(cstring_t, &trans, "Health", "Initializing");
     }
 
+    if(test->reconfigured) {
+	reset_test_dm_failure_objs(&trans);
+	test->reconfigured = false;
+    }
+
     update_current_test_interval(test);
+    pm_update_process_monitoring_params(test, &trans);
 
     amxd_trans_set_value(uint32_t, &trans, "CurrentTestInterval", test->current_test_interval);
 
@@ -526,7 +573,7 @@ bool pm_check_if_perform_test(test_t* test) {
         perform_positive_test = true;
     }
 
-    // if the current_test_interval is expired then a full test will be performed
+    // if the current test_interval is expired then a full test will be performed
     if(difftime(now, last_check) >= test->current_test_interval) {
         perform_test = true;
     }
@@ -603,6 +650,7 @@ void pm_perform_test(test_t* test) {
     test->has_result = false;
     test->result = false;
     test->fail_action_executed = false;
+    test->trigger_test_interval_compute = false;
 
     if(test->funcs->perform != NULL) {
         if(!test->funcs->perform(test)) {
@@ -614,8 +662,11 @@ void pm_perform_test(test_t* test) {
 
     if(test->has_result) {
         amxp_timer_stop(test->timer_check);
+	test->trigger_test_interval_compute = true;
         pm_handle_result(test);
     }
+
+    return;
 }
 
 static void pm_update_test_status_ok(test_t* test, const char* health, amxc_ts_t empty_converted, amxc_ts_t now_converted, amxd_trans_t* trans) {
@@ -623,12 +674,26 @@ static void pm_update_test_status_ok(test_t* test, const char* health, amxc_ts_t
     struct tm tm_successful_since;
     time_t now;
     struct tm tm_now;
+    time_t failed_since;
+    struct tm tm_failed_since;
+    uint32_t failed_till_secs;
 
     if(strcmp(health, "Bad") == 0) {
         test->recovery = true;
     }
 
+    amxc_ts_to_tm_utc(&now_converted, &tm_now);
+    now = timegm(&tm_now);
+
     if((health == NULL) || strcmp(health, "Good")) {
+       if(health != NULL && !strcmp(health, "Bad")) {
+           amxc_ts_to_tm_utc(&test->failed_since, &tm_failed_since);
+           failed_since = timegm(&tm_failed_since);
+           failed_till_secs = difftime(now, failed_since);
+           if(failed_till_secs >  amxd_object_get_value(uint32_t, test->object, "MaxFailedDuration", NULL)) {
+              amxd_trans_set_value(uint32_t, trans, "MaxFailedDuration", failed_till_secs);
+	   }
+        }
         amxd_trans_set_value(cstring_t, trans, "Health", "Good");
         amxd_trans_set_value(amxc_ts_t, trans, "SuccessfulSince", &now_converted);
         amxd_trans_set_value(amxc_ts_t, trans, "FailedSince", &empty_converted);
@@ -643,9 +708,6 @@ static void pm_update_test_status_ok(test_t* test, const char* health, amxc_ts_t
 
     amxc_ts_to_tm_utc(&test->successful_since, &tm_successful_since);
     successful_since = timegm(&tm_successful_since);
-
-    amxc_ts_to_tm_utc(&now_converted, &tm_now);
-    now = timegm(&tm_now);
 
     if(difftime(now, successful_since) >= test->test_reset_interval) {
         // reset test interval
@@ -666,16 +728,19 @@ static void pm_update_test_status_ko(test_t* test, const char* health, amxc_ts_t
         test->failed_since = now_converted;
         test->successful_since = empty_converted;
     }
-    test->num_failed++;
-    amxd_trans_set_value(uint32_t, trans, "NumFailed", amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) + 1);
 
+    amxd_trans_set_value(uint32_t, trans, "NumFailed", amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) + 1);
+    test->num_failed = amxd_object_get_value(uint32_t, test->object, "NumFailed", NULL) + 1;
+    if(test->num_failed > amxd_object_get_value(uint32_t, test->object, "MaxNumFailed", NULL)) {
+        amxd_trans_set_value(uint32_t, trans, "MaxNumFailed", test->num_failed);
+    }
 
     // update test interval
     update_current_test_interval(test);
     amxd_trans_set_value(uint32_t, trans, "CurrentTestInterval", test->current_test_interval);
 
     fail_reason = pm_check_test(test);
-    if(!STR_EMPTY(fail_reason)) {
+    if(!STR_EMPTY(fail_reason) && !pm_test_process_failure_detected(test)) {
         amxd_trans_set_value(cstring_t, trans, "LastFailReason", fail_reason);
     }
 }
@@ -686,6 +751,7 @@ static void pm_update_test_status(test_t* test, const char* health, amxc_ts_t em
     amxd_trans_init(&trans);
     amxd_trans_select_object(&trans, test->object);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(amxc_ts_t, &trans, "LastCheck", &now_converted);
 
     if(test->result) {
         pm_update_test_status_ok(test, health, empty_converted, now_converted, &trans);
@@ -704,39 +770,26 @@ void pm_handle_result(test_t* test) {
     const char* health = NULL;
     amxc_ts_t empty_converted = {0, 0, 0};
     amxc_ts_t now_converted = {0, 0, 0};
-    amxd_trans_t trans;
 
     when_null_trace(test, exit, WARNING, "Test is NULL");
 
     SAH_TRACEZ_INFO(ME, "Test[%s]: %s", test->name, test->has_result ? (test->result ? "is OK" : "is NOK") : "No Result");
 
-    if(!test->active || !test->has_result) {
-        SAH_TRACEZ_WARNING(ME, "Test '%s' not active or no result", test->name);
-        return;
-    }
+    when_true_trace(!test->active || !test->has_result, exit, WARNING, "Test '%s' not active or no result", test->name);
+
     test->active = false;
 
-    if(test->only_check_positive && !test->result) {
-        SAH_TRACEZ_INFO(ME, "'%s': only positive tests will be processed", test->name);
-        return;
-    }
-
-    amxd_trans_init(&trans);
-    amxd_trans_select_object(&trans, test->object);
-    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-
+    when_true_trace(test->only_check_positive && !test->result, exit, INFO, "'%s': only positive tests will be processed", test->name);
     amxc_ts_now(&now_converted);
-
-    amxd_trans_set_value(amxc_ts_t, &trans, "LastCheck", &now_converted);
-    if(amxd_trans_apply(&trans, get_dm()) != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Transaction failed");
-    }
-
     test->last_check = now_converted;
     health = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Health"));
-    pm_update_test_status(test, health, empty_converted, now_converted);
 
-    amxd_trans_clean(&trans);
+    if(!test->trigger_test_interval_compute) {
+        processmonitor_t* pm = pm_get_process_monitor();
+	pm_schedule_next_test_with_computed_interval(pm);
+    }
+
+    pm_update_test_status(test, health, empty_converted, now_converted);
 
 exit:
     return;
@@ -766,6 +819,8 @@ void _pm_test_added(UNUSED const char* const sig_name,
     pm_update_uint32_value(&test->test_interval_multiplier, amxd_object_get_value(uint32_t, test->object, "TestIntervalMultiplier", NULL));
     pm_update_int32_value(&test->test_reset_interval, amxd_object_get_value(int32_t, test->object, "TestResetInterval", NULL));
     pm_update_uint32_value(&test->reboot_after_restart_threshold, amxd_object_get_value(uint32_t, test->object, "RebootAfterRestartThreshold", NULL));
+    pm_update_bool_value(&test->process_monitor_enabled, amxd_object_get_value(bool, test->object, "ProcessMonitoringEnabled", NULL));
+    pm_update_bool_value(&test->log_entry_enabled, amxd_object_get_value(bool, test->object, "LogEntryEnabled", NULL));
 
     test->active = false;
 
@@ -790,6 +845,7 @@ void _pm_test_added(UNUSED const char* const sig_name,
 
     pm_validate_test(test);
     pm_validate_tests(&(test->pm->tests));
+    pm_test_update_process_respawn_params(test);
 
 exit:
     SAH_TRACEZ_OUT(ME);
@@ -857,7 +913,12 @@ void _pm_test_changed(UNUSED const char* const sig_name,
 
     old_type = test->type;
     changed |= pm_update_int32_value(&test->type, pm_str2type(amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Type"))));
-    changed |= pm_update_char_value(&test->subject, amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Subject")));
+
+    const char* new_test_subject = amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "Subject"));
+    if(test->subject && new_test_subject && strcmp(new_test_subject, test->subject)) {
+	    test->reconfigured = true;
+    }
+    changed |= pm_update_char_value(&test->subject, new_test_subject);
     changed |= pm_update_int32_value(&test->max_fail_num, amxd_object_get_value(int32_t, test->object, "MaxFailNum", NULL));
     changed |= pm_update_int32_value(&test->max_fail_duration, amxd_object_get_value(int32_t, test->object, "MaxFailDuration", NULL));
     changed |= pm_update_char_value(&test->fail_action, amxc_var_constcast(cstring_t, amxd_object_get_param_value(test->object, "FailAction")));
@@ -865,6 +926,8 @@ void _pm_test_changed(UNUSED const char* const sig_name,
     changed |= pm_update_uint32_value(&test->test_interval_multiplier, amxd_object_get_value(uint32_t, test->object, "TestIntervalMultiplier", NULL));
     changed |= pm_update_int32_value(&test->test_reset_interval, amxd_object_get_value(int32_t, test->object, "TestResetInterval", NULL));
     changed |= pm_update_uint32_value(&test->reboot_after_restart_threshold, amxd_object_get_value(uint32_t, test->object, "RebootAfterRestartThreshold", NULL));
+    changed |= pm_update_bool_value(&test->process_monitor_enabled, amxd_object_get_value(bool, test->object, "ProcessMonitoringEnabled", NULL));
+    changed |= pm_update_bool_value(&test->log_entry_enabled, amxd_object_get_value(bool, test->object, "LogEntryEnabled", NULL));
 
     if(changed) {
         pm_reload_test(test, old_type);

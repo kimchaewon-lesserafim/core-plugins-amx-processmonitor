@@ -69,6 +69,8 @@
 #include <amxd/amxd_types.h>
 #include <amxb/amxb.h>
 
+amxb_bus_ctx_t mock_amxb_bus_ctx;
+
 // wrapped function
 int __wrap_amxp_timer_new(amxp_timer_t** timer, amxp_timer_cb_t cb, void* priv);
 void __wrap_amxp_timer_delete(amxp_timer_t** timer);
@@ -86,6 +88,9 @@ int __wrap_amxp_subproc_kill(const amxp_subproc_t* const subproc, const int sig)
 
 int __wrap_amxb_call(amxb_bus_ctx_t* const bus_ctx, const char* object, const char* method, amxc_var_t* args, amxc_var_t* ret, int timeout);
 int __real_amxb_call(amxb_bus_ctx_t* const bus_ctx, const char* object, const char* method, amxc_var_t* args, amxc_var_t* ret, int timeout);
+
+int __wrap_amxp_connection_add(int fd, amxp_fd_cb_t reader, const char* uri, uint32_t type, void* priv);
+amxb_bus_ctx_t* __wrap_amxb_be_who_has(const char* object_path);
 
 // mock function
 void mock_amxp_trigger_timer(amxp_timer_t* timer);

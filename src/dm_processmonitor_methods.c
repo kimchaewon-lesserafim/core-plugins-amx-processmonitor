@@ -68,6 +68,8 @@ amxd_status_t _reset(amxd_object_t* object,
         goto exit;
     }
 
+    test_t* test = object->priv;
+
     amxd_trans_init(&transaction);
     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&transaction, object);
@@ -78,6 +80,15 @@ amxd_status_t _reset(amxd_object_t* object,
     amxd_trans_set_value(cstring_t, &transaction, "LastFailReason", PM_TEST_FAIL_REASON_TEST_OK);
     amxd_trans_set_value(uint32_t, &transaction, "NumFailed", 0);
     amxd_trans_set_value(uint32_t, &transaction, "NumFailActions", 0);
+    amxd_trans_set_value(int32_t, &transaction, "NumProcessFail", 0);
+    amxd_trans_set_value(int32_t, &transaction, "NumProcessRespawn", 0);
+    amxd_trans_set_value(uint32_t, &transaction, "MaxNumFailed", 0);
+    amxd_trans_set_value(uint32_t, &transaction, "MaxFailedDuration", 0);
+    amxd_trans_set_value(bool, &transaction, "ProcessMonitoringEnabled", false);
+    amxd_trans_set_value(bool, &transaction, "LogEntryEnabled", false);
+
+    test->num_failed = 0;
+
     status = amxd_trans_apply(&transaction, dm);
     if(status != amxd_status_ok) {
         SAH_TRACEZ_WARNING(ME, "Failed to call reset with error %d", status);

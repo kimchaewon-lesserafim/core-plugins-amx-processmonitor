@@ -1,8 +1,4 @@
 object ProcessMonitor {
-    %persistent uint32 CycleDuration {
-        on action write call pm_write_cycle_duration;
-        default 12;
-    }
     %persistent uint32 TestPluginTimeout {
         default 3000;
     }
@@ -44,6 +40,18 @@ object ProcessMonitor {
             }
             %read-only uint32 CurrentTestInterval;
             %persistent int32 TestResetInterval = 3600;
+            %persistent %read-only int32 NumProcessRespawn = -1;
+            %persistent %read-only int32 NumProcessFail = -1;
+            %persistent %read-only uint32 MaxNumFailed = 0;
+            %persistent %read-only uint32 MaxFailedDuration = 0;
+            %persistent bool ProcessMonitoringEnabled = true;
+            %persistent bool LogEntryEnabled = true;
+            %persistent object ProcessRespawnParams {
+                %persistent %read-only int32 Threshold = -1;
+                %persistent %read-only int32 Timeout = -1;
+                %persistent %read-only int32 RetryAttempts = -1;
+            }
+
     }
 }
 
@@ -58,6 +66,8 @@ object ProcessMonitor {
             parameter 'FailAction' = "REBOOT";
             parameter 'TestInterval' = 3;
             parameter 'TestResetInterval' = 3000;
+            parameter 'ProcessMonitoringEnabled' = 1;
+            parameter 'LogEntryEnabled' = 1;
         }
         instance add(2, "") {
             parameter 'Name' = "lucky";

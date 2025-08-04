@@ -60,6 +60,11 @@ extern "C"
 #endif
 
 #include <stdint.h>
+#include <string.h>
+#include <sys/time.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <signal.h>
 
 #include <amxc/amxc.h>
 #include <amxc/amxc_macros.h>
@@ -71,6 +76,9 @@ extern "C"
 #include <amxd/amxd_action.h>
 #include <amxo/amxo.h>
 #include <amxb/amxb.h>
+
+#include <libubus.h>
+#include <libubox/uloop.h>
 
 #include <debug/sahtrace.h>
 #include <debug/sahtrace_macros.h>
@@ -93,6 +101,9 @@ amxo_parser_t* PRIVATE processmonitor_get_parser(void);
 #define PM_TEST_FAIL_REASON_TEST_OK         "Error_None"
 #define PM_TEST_FAIL_REASON_TEST_OCCURENCES "Error_OccurencesTestFailed"
 #define PM_TEST_FAIL_REASON_TEST_TIMEOUT    "Error_DurationTestFailed"
+#define PM_TEST_FAIL_REASON_TEST_PROCESS_FAILED     "Error_ProcessTestFailed"
+#define PM_TEST_FAIL_REASON_TEST_PROCESS_STOPPED    "Error_ProcessTestStopped"
+#define PM_TEST_FAIL_REASON_TEST_PROCESS_INSTANCE_STOPPED    "Error_ProcessTestInstanceStopped"
 
 #define PM_FAIL_ACTION_REBOOT         "REBOOT"
 #define PM_FAIL_ACTION_RESTART        "RESTART"
@@ -108,6 +119,12 @@ amxo_parser_t* PRIVATE processmonitor_get_parser(void);
 #define PM_REBOOT_STAGE_TIMEOUT     10000   // milliseconds
 
 #define PM_GET_DEBUG_MAX_TIMEOUT    30      // seconds
+
+#define PM_SERVICE_EVENT_LOG_DUMP_FILE_PATH "/var/log/amx-processmonitor-events.log"
+#define PM_SERVICE_UBUS_OBJ "service"
+#define PM_UBUS_DEFAULT_SUBSCRIBE_TIMER 100    //100 ms
+#define PM_TEST_DEFAULT_CUR_TEST_INTERVAL 180           //3 minutes
+#define PM_DEFAULT_TEST_INTERVAL_TIMER 1       //1 seconds
 
 struct processmonitor_t {
     amxd_dm_t* dm;
@@ -136,6 +153,8 @@ struct test_t {
     bool result;
     bool fail_action_executed;
     bool only_check_positive;
+    bool process_monitor_enabled;
+    bool log_entry_enabled;
     union
     {
         amxb_request_t* req;
@@ -164,6 +183,8 @@ struct test_t {
     char* fail_action;
     amxp_subproc_t* fail_process;
     bool recovery;
+    bool reconfigured;
+    bool trigger_test_interval_compute;
 };
 
 struct test_pid_t {
@@ -182,30 +203,36 @@ struct test_functions_t {
     void (* init_timed_out)(struct test_t* test);
 };
 
+struct processmonitor_bus_ctx_t {
+    amxb_bus_ctx_t* bus_ctx;
+    struct ubus_subscriber subscriber;
+    struct ubus_context *ubus_ctx;
+    uint32_t subscribe_req_id;
+    bool ubus_subscribed;
+};
+
 typedef struct processmonitor_t processmonitor_t;
 typedef struct test_t test_t;
 typedef struct test_pid_t test_pid_t;
 typedef struct test_functions_t test_functions_t;
+typedef struct processmonitor_bus_ctx_t processmonitor_bus_ctx_t;
 
 /* processmonitor.c */
 int _processmonitor_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 processmonitor_t* pm_get_process_monitor(void);
+processmonitor_bus_ctx_t* pm_get_process_monitor_bus_ctx(void);
 void pm_do_test(amxp_timer_t* timer, void* priv);
 bool pm_select_next_test(processmonitor_t* pm);
 bool pm_handle_test_update(processmonitor_t* pm, test_t* test);
+void pm_schedule_next_test_with_computed_interval(processmonitor_t* pm);
 void pm_perform_reboot(processmonitor_t* pm, const char* reason, amxc_ts_t ts_now);
-amxd_status_t _pm_write_cycle_duration(amxd_object_t* object,
-                                       amxd_param_t* param,
-                                       amxd_action_t reason,
-                                       const amxc_var_t* const args,
-                                       amxc_var_t* const retval,
-                                       void* priv);
 amxd_status_t _pm_read_test_interval(amxd_object_t* object,
                                      amxd_param_t* param,
                                      amxd_action_t reason,
                                      const amxc_var_t* const args,
                                      amxc_var_t* const retval,
                                      void* priv);
+void pm_test_update_process_respawn_params(test_t* test);
 amxd_status_t _pm_delete_test(amxd_object_t* object,
                               amxd_param_t* param,
                               amxd_action_t reason,
@@ -242,6 +269,14 @@ void pm_set_process_functions(test_t* test);
 
 /* custom.c */
 void pm_set_custom_functions(test_t* test);
+
+/* processmonitor_events.c */
+int pm_ubus_subscribe_call(processmonitor_bus_ctx_t* pm_bus_ctx);
+void mock_pm_ubus_subscribe_cb(char* method, struct blob_attr *msg, amxc_var_t* pm_var, test_t* cur_test, int test_idx);
+
+/* async_monitor_process.c */
+void pm_update_process_monitoring_params(test_t* test, amxd_trans_t* trans);
+void pm_handle_process_event(test_t* test, const char* method);
 
 #ifdef __cplusplus
 }

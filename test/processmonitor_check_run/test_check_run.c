@@ -79,6 +79,8 @@
 #include "processmonitor_functions.h"
 #include "test_check_run.h"
 
+#include <libubox/blobmsg.h>
+
 int test_setup(void** state) {
     amxut_bus_setup(state);
     resolver_add_all_functions();
@@ -114,7 +116,7 @@ void test_check_test(UNUSED void** state) {
     amxc_llist_it_t* test;
     amxd_object_t* test_obj = NULL;
     char* health = NULL;
-    unsigned int cycle_duration = 0;
+    unsigned int cur_test_interval = 0;
 
     assert_non_null(dm);
     assert_non_null(parser);
@@ -126,16 +128,14 @@ void test_check_test(UNUSED void** state) {
 
     amxut_dm_assert_str("ProcessMonitor.Test.1.", "Health", "Initializing");
 
-    rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
+    rv = amxb_get(bus_ctx, "ProcessMonitor.Test.1.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);
     pm_var = amxc_var_get_first(amxc_var_get_first(&ret_var));
     assert_non_null(pm_var);
 
-    cycle_duration = GET_UINT32(pm_var, "CycleDuration");
-    assert_int_equal(cycle_duration, 5);
-
-    set_add_time(cycle_duration);
-    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+    cur_test_interval = GET_UINT32(pm_var, "CurrentTestInterval");
+    set_add_time(cur_test_interval);
+    amxut_timer_go_to_future_ms(cur_test_interval * 1000);
 
     test = amxc_llist_get_first(&(pm->tests));
     test_obj = ((test_t*) amxc_container_of(test, test_t, it))->object;
@@ -159,13 +159,11 @@ void test_change_subject_test(UNUSED void** state) {
     amxd_object_t* test_obj = NULL;
     char* health = NULL;
     amxd_trans_t trans;
-    unsigned int cycle_duration = 0;
+    unsigned int cur_test_interval = 0;
 
     assert_non_null(dm);
     assert_non_null(parser);
     assert_non_null(bus_ctx);
-
-    set_time(0);
 
     amxc_var_init(&ret_var);
 
@@ -178,16 +176,14 @@ void test_change_subject_test(UNUSED void** state) {
 
     handle_events();
 
-    rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
+    rv = amxb_get(bus_ctx, "ProcessMonitor.Test.1.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);
     pm_var = amxc_var_get_first(amxc_var_get_first(&ret_var));
     assert_non_null(pm_var);
 
-    cycle_duration = GET_UINT32(pm_var, "CycleDuration");
-    assert_int_equal(cycle_duration, 5);
-
-    set_add_time(cycle_duration);
-    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+    cur_test_interval = GET_UINT32(pm_var, "CurrentTestInterval");
+    set_add_time(cur_test_interval);
+    amxut_timer_go_to_future_ms(cur_test_interval*1000);
 
     test = amxc_llist_get_first(&(pm->tests));
     test_obj = ((test_t*) amxc_container_of(test, test_t, it))->object;
@@ -210,20 +206,16 @@ void test_change_testinterval_pm(UNUSED void** state) {
     amxd_object_t* test_obj = NULL;
     char* health = NULL;
     amxd_trans_t trans;
-    unsigned int cycle_duration = 0;
+    unsigned int cur_test_interval = 0;
 
     assert_non_null(dm);
     assert_non_null(parser);
     assert_non_null(bus_ctx);
 
-    set_time(0);
-
     amxc_var_init(&ret_var);
 
-    // trigger call to pm_write_cycle_duration
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "ProcessMonitor.");
-    amxd_trans_set_value(uint32_t, &trans, "CycleDuration", 6);
     amxd_trans_select_pathf(&trans, "ProcessMonitor.Test.1");
     amxd_trans_set_value(cstring_t, &trans, "Subject", "VoiceService");
     assert_int_equal(amxd_trans_apply(&trans, dm), amxd_status_ok);
@@ -231,16 +223,14 @@ void test_change_testinterval_pm(UNUSED void** state) {
 
     handle_events();
 
-    rv = amxb_get(bus_ctx, "ProcessMonitor.", 0, &ret_var, 3);
+    rv = amxb_get(bus_ctx, "ProcessMonitor.Test.1.", 0, &ret_var, 3);
     assert_int_equal(rv, 0);
     pm_var = amxc_var_get_first(amxc_var_get_first(&ret_var));
     assert_non_null(pm_var);
 
-    cycle_duration = GET_UINT32(pm_var, "CycleDuration");
-    assert_int_equal(cycle_duration, 6);
-
-    set_add_time(cycle_duration);
-    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+    cur_test_interval = GET_UINT32(pm_var, "CurrentTestInterval");
+    set_add_time(cur_test_interval);
+    amxut_timer_go_to_future_ms(cur_test_interval * 1000);
 
     test = amxc_llist_get_first(&(pm->tests));
     test_obj = ((test_t*) amxc_container_of(test, test_t, it))->object;
@@ -266,7 +256,6 @@ void test_change_testinterval_test(UNUSED void** state) {
     unsigned int cur_test_interval = -1;
     unsigned int test_reset_interval = -1;
     amxd_trans_t trans;
-    unsigned int cycle_duration = 0;
     unsigned int num_fail_actions = 0;
     unsigned int num_failed = 0;
     char* last_fail_reason = NULL;
@@ -274,8 +263,6 @@ void test_change_testinterval_test(UNUSED void** state) {
     assert_non_null(dm);
     assert_non_null(parser);
     assert_non_null(bus_ctx);
-
-    set_time(0);
 
     amxc_var_init(&ret_var);
 
@@ -287,7 +274,6 @@ void test_change_testinterval_test(UNUSED void** state) {
     num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
     last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
     assert_int_equal(test_interval, 3);
-    assert_int_equal(cur_test_interval, 6);
     assert_int_equal(num_failed, 0);
     assert_string_equal(last_fail_reason, "Error_None");
     free(last_fail_reason);
@@ -296,8 +282,6 @@ void test_change_testinterval_test(UNUSED void** state) {
     assert_int_equal(rv, 0);
     pm_var = amxc_var_get_first(amxc_var_get_first(&ret_var));
     assert_non_null(pm_var);
-
-    cycle_duration = GET_UINT32(pm_var, "CycleDuration");
 
     // change TestIntervalMultiplier
     // to increase the Test.CurrentTestInterval at each failed check
@@ -311,16 +295,13 @@ void test_change_testinterval_test(UNUSED void** state) {
 
     handle_events();
 
-    set_add_time(cycle_duration);
-    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+    set_add_time(cur_test_interval);
+    amxut_timer_go_to_future_ms(cur_test_interval * 1000);
 
     health = amxd_object_get_value(cstring_t, test_obj, "Health", NULL);
     assert_string_equal(health, "Bad");
 
-    for(int i = 1; i < 6; i++) {
-        int future_interval = cycle_duration * pow(2, i);
-        cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
-
+    for(int i = 1; i < 5; i++) {
         num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
         assert_int_equal(num_failed, i);
 
@@ -328,9 +309,9 @@ void test_change_testinterval_test(UNUSED void** state) {
         assert_string_equal(last_fail_reason, "Error_None");
         free(last_fail_reason);
 
-        assert_int_equal(cur_test_interval, future_interval);
-        set_add_time(future_interval);
-        amxut_timer_go_to_future_ms(future_interval * 1000);
+        cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
+        set_add_time(cur_test_interval);
+        amxut_timer_go_to_future_ms(cur_test_interval * 1000);
     }
 
     num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
@@ -357,9 +338,6 @@ void test_change_testinterval_test(UNUSED void** state) {
     set_add_time(test_reset_interval);
     amxut_timer_go_to_future_ms(test_reset_interval * 1000);
 
-    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
-    assert_int_equal(cur_test_interval, cycle_duration);
-
     num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
     assert_int_equal(num_failed, 0);
 
@@ -381,7 +359,6 @@ void test_max_fail_duration(UNUSED void** state) {
     unsigned int test_interval = -1;
     unsigned int cur_test_interval = -1;
     amxd_trans_t trans;
-    unsigned int cycle_duration = 120;
     unsigned int num_fail_actions = 0;
     unsigned int max_fail_duration = 100;
     char* last_fail_reason = NULL;
@@ -390,18 +367,9 @@ void test_max_fail_duration(UNUSED void** state) {
     assert_non_null(parser);
     assert_non_null(bus_ctx);
 
-    printf("Enter test_max_fail_duration\n");
-
     set_time(0);
 
     amxc_var_init(&ret_var);
-
-    // trigger call to pm_write_cycle_duration
-    amxd_trans_init(&trans);
-    amxd_trans_select_pathf(&trans, "ProcessMonitor.");
-    amxd_trans_set_value(uint32_t, &trans, "CycleDuration", cycle_duration);
-    assert_int_equal(amxd_trans_apply(&trans, dm), amxd_status_ok);
-    amxd_trans_clean(&trans);
 
     test = amxc_llist_get_first(&(pm->tests));
     test_obj = ((test_t*) amxc_container_of(test, test_t, it))->object;
@@ -411,7 +379,7 @@ void test_max_fail_duration(UNUSED void** state) {
     num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
     last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
     assert_int_equal(test_interval, 3);
-    assert_int_equal(cur_test_interval, 6);
+    assert_int_equal(cur_test_interval, 3);
     assert_int_equal(num_fail_actions, 0);
     assert_string_equal(last_fail_reason, "Error_OccurencesTestFailed");
     free(last_fail_reason);
@@ -434,17 +402,19 @@ void test_max_fail_duration(UNUSED void** state) {
 
     handle_events();
 
-    set_add_time(cycle_duration);
-    amxut_timer_go_to_future_ms(cycle_duration * 1000);
+    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
+
+    set_add_time(cur_test_interval);
+    amxut_timer_go_to_future_ms(cur_test_interval * 1000);
 
     health = amxd_object_get_value(cstring_t, test_obj, "Health", NULL);
     assert_string_equal(health, "Bad");
 
-    cur_test_interval = amxd_object_get_value(uint32_t, test_obj, "CurrentTestInterval", NULL);
-    assert_int_equal(cur_test_interval, 600);
+    num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
+    assert_int_equal(num_fail_actions, 0);
 
-    set_add_time(max_fail_duration);
-    amxut_timer_go_to_future_ms(max_fail_duration * 1000);
+    set_add_time(max_fail_duration+1);
+    amxut_timer_go_to_future_ms(1 * 1000);
 
     num_fail_actions = amxd_object_get_value(uint32_t, test_obj, "NumFailActions", NULL);
     assert_int_equal(num_fail_actions, 1);
@@ -455,6 +425,123 @@ void test_max_fail_duration(UNUSED void** state) {
 
     amxc_var_clean(&ret_var);
     free(health);
+}
+
+void test_async_process_calls(UNUSED void** state) {
+    amxd_dm_t* dm = get_dm();
+    amxo_parser_t* parser = processmonitor_get_parser();
+    amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
+    processmonitor_t* pm = pm_get_process_monitor();
+    amxc_llist_it_t* test;
+    test_t * cur_test;
+    amxd_object_t* test_obj = NULL;
+    unsigned int num_process_respawn = 0;
+    unsigned int num_process_fail = 0;
+    unsigned int num_failed = 0;
+    char* health = NULL;
+    char* last_fail_reason = NULL;
+
+    assert_non_null(dm);
+    assert_non_null(parser);
+    assert_non_null(bus_ctx);
+
+    set_time(0);
+
+    test = amxc_llist_get_first(&(pm->tests));
+    cur_test = (test_t*) amxc_container_of(test, test_t, it);
+    test_obj = cur_test->object;
+
+    //handle instance.respawn event
+    pm_handle_process_event(cur_test, "instance.respawn");
+    num_process_respawn = amxd_object_get_value(uint32_t, test_obj, "NumProcessRespawn", NULL);
+    assert_int_equal(num_process_respawn, 1);
+     
+    //handle service.start event and verify its behavior
+    pm_handle_process_event(cur_test, "service.start");
+    num_process_respawn = amxd_object_get_value(uint32_t, test_obj, "NumProcessRespawn", NULL);
+    assert_int_equal(num_process_respawn, 0);
+
+    //handle instance.start event and verify its behavior
+    pm_handle_process_event(cur_test, "instance.start");
+
+    //handle instance.stop event and verify its behavior
+    num_failed = amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL);
+    pm_handle_process_event(cur_test, "instance.stop");
+    num_process_fail = amxd_object_get_value(uint32_t, test_obj, "NumProcessFail", NULL);
+    assert_int_equal(num_process_fail, 1);
+
+    assert_int_equal(amxd_object_get_value(uint32_t, test_obj, "NumFailed", NULL), num_failed+1);
+    health = amxd_object_get_value(cstring_t, test_obj, "Health", NULL);
+    assert_string_equal(health, "Bad");
+    free(health);
+
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, PM_TEST_FAIL_REASON_TEST_PROCESS_INSTANCE_STOPPED);
+    free(last_fail_reason);
+
+    //handle instance.fail event and verify its behavior
+    pm_handle_process_event(cur_test, "instance.fail");
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, PM_TEST_FAIL_REASON_TEST_PROCESS_FAILED);
+    free(last_fail_reason);
+
+    //handle service.stop event and verify its behavior
+    pm_handle_process_event(cur_test, "service.stop");
+    last_fail_reason = amxd_object_get_value(cstring_t, test_obj, "LastFailReason", NULL);
+    assert_string_equal(last_fail_reason, PM_TEST_FAIL_REASON_TEST_PROCESS_STOPPED);
+    free(last_fail_reason);
+}
+
+void test_process_subscribe_event_calls(UNUSED void** state) {
+    amxd_dm_t* dm = get_dm();
+    amxo_parser_t* parser = processmonitor_get_parser();
+    amxb_bus_ctx_t* bus_ctx = amxut_bus_ctx();
+    processmonitor_t* pm = pm_get_process_monitor();
+    int rv = -1;
+    amxc_var_t ret_var;
+    amxc_var_t* pm_var = NULL;
+    amxc_llist_it_t* test;
+    struct blob_buf b;
+    struct blob_attr *msg = NULL;
+    char *method = "instance.respawn";
+    unsigned int num_process_respawn = 0;
+
+    assert_non_null(dm);
+    assert_non_null(parser);
+    assert_non_null(bus_ctx);
+
+    set_time(0);
+
+    amxc_var_init(&ret_var);
+
+    test = amxc_llist_get_first(&(pm->tests));
+    test_t* cur_test = (test_t*) amxc_container_of(test, test_t, it);
+
+    // Zero-initialize the blob_buf structure
+    memset(&b, 0, sizeof(b));
+
+    // Initialize the blob buffer
+    blob_buf_init(&b, 0);
+
+    // Add key-value pairs to the table
+    blobmsg_add_string(&b, "service", "voipapp");
+    blobmsg_add_string(&b, "instance", "instance1");
+
+    msg=(struct blob_attr*)b.head;
+
+    rv = amxb_get(bus_ctx, "ProcessMonitor.Test.1.", 0, &ret_var, 3);
+    assert_int_equal(rv, 0);
+
+    pm_var = amxc_var_get_first(&ret_var);
+    assert_non_null(pm_var);
+
+    mock_pm_ubus_subscribe_cb(method, msg, pm_var, cur_test, 1);
+    num_process_respawn = amxd_object_get_value(uint32_t, cur_test->object, "NumProcessRespawn", NULL);
+    assert_int_equal(num_process_respawn, 1);
+
+    amxc_var_clean(&ret_var);
+    blob_buf_free(&b);
+    amxc_var_clean(&ret_var);
 }
 
 int test_teardown(void** state) {

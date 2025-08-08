@@ -71,6 +71,8 @@ void test_change_subject_test(UNUSED void** state);
 void test_change_testinterval_pm(UNUSED void** state);
 void test_change_testinterval_test(UNUSED void** state);
 void test_max_fail_duration(UNUSED void** state);
+void test_async_process_calls(UNUSED void** state);
+void test_process_subscribe_event_calls(UNUSED void** state);
 int test_teardown(void** state);
 
 #endif // __TEST__H__

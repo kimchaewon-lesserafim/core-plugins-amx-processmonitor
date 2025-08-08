@@ -119,6 +119,7 @@ void __wrap_pm_perform_test(test_t* test) {
     }
 
     if(test->has_result) {
+	test->trigger_test_interval_compute = true;
         pm_handle_result(test);
     }
 }

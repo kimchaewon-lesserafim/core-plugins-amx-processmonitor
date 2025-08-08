@@ -10,15 +10,225 @@
             parameter TestInterval = 5;
             parameter TestResetInterval = 3600;
         }
+        instance add ("wan-manager") {
+            parameter Name = "wan-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "WANManager";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("ethernet-manager") {
+            parameter Name = "ethernet-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "Ethernet";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("routing-manager") {
+            parameter Name = "routing-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "Routing";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("ip-manager") {
+            parameter Name = "ip-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "IP";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("dhcpv4-manager") {
+            parameter Name = "dhcpv4-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "DHCPv4Server";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("moca-manager") {
+            parameter Name = "moca-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "MoCA";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("cellular-manager") {
+            parameter Name = "cellular-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "Cellular";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("hosts-manager") {
+            parameter Name = "hosts-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "Hosts";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("reboot-service") {
+            parameter Name = "reboot-service";
+            parameter Type = "Plugin";
+            parameter Subject = "Reboot";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("gmap-server") {
+            parameter Name = "gmap-server";
+            parameter Type = "Plugin";
+            parameter Subject = "Devices";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-dns") {
+            parameter Name = "tr181-dns";
+            parameter Type = "Plugin";
+            parameter Subject = "DNS";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-ppp") {
+            parameter Name = "tr181-ppp";
+            parameter Type = "Plugin";
+            parameter Subject = "PPP";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("deviceinfo-manager") {
+            parameter Name = "deviceinfo-manager";
+            parameter Type = "Plugin";
+            parameter Subject = "DeviceInfo";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-xpon") {
+            parameter Name = "tr181-xpon";
+            parameter Type = "Plugin";
+            parameter Subject = "XPON";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-dns") {
+            parameter Name = "tr181-dns";
+            parameter Type = "Plugin";
+            parameter Subject = "DNS";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-ppp") {
+            parameter Name = "tr181-ppp";
+            parameter Type = "Plugin";
+            parameter Subject = "PPP";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-bridging") {
+            parameter Name = "tr181-bridging";
+            parameter Type = "Plugin";
+            parameter Subject = "Bridging";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-mqttbroker") {
+            parameter Name = "tr181-mqttbroker";
+            parameter Type = "Plugin";
+            parameter Subject = "MQTTBroker";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-qos") {
+            parameter Name = "tr181-qos";
+            parameter Type = "Plugin";
+            parameter Subject = "QoS";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
         instance add ("tr181-firewall") {
             parameter Name = "tr181-firewall";
             parameter Type = "Plugin";
             parameter Subject = "Firewall";
-            parameter MaxFailNum = 2;
+            parameter MaxFailNum = 1;
             parameter MaxFailDuration = -1;
-            parameter FailAction = "NO_ACTION"; // It is not allowed to restart the firewall
-            parameter TestInterval = 5;
-            parameter TestResetInterval = 3600;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-pcp") {
+            parameter Name = "tr181-pcp";
+            parameter Type = "Plugin";
+            parameter Subject = "PCP";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
+        }
+        instance add ("tr181-device") {
+            parameter Name = "tr181-device";
+            parameter Type = "Plugin";
+            parameter Subject = "Device";
+            parameter MaxFailNum = 4;
+            parameter MaxFailDuration = -1;
+            parameter FailAction = "REBOOT";
+            parameter  TestInterval = 5;
+            parameter TestResetInterval = 0;
         }
     }
 }

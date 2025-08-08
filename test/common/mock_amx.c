@@ -63,6 +63,7 @@
 #include "processmonitor.h"
 
 #include <amxc/amxc_macros.h>
+#include <amxut/amxut_bus.h>
 
 #include <setjmp.h>
 #include <cmocka.h>
@@ -139,14 +140,25 @@ int __wrap_amxb_call(amxb_bus_ctx_t* const bus_ctx, const char* object, const ch
     assert_non_null(method);
 
     if(strcmp(object, "Device.") == 0) {
-        check_expected(object);
-        check_expected(method);
+	check_expected(object);
+	check_expected(method);
         assert_non_null(args);
         assert_non_null(ret);
         return 0;
     }
 
     return __real_amxb_call(bus_ctx, object, method, args, ret, timeout);
+}
+
+int __wrap_amxp_connection_add(UNUSED int fd, UNUSED amxp_fd_cb_t reader, UNUSED const char* uri, UNUSED uint32_t type, void* priv) {
+
+    assert_non_null(priv);
+    return 0;
+}
+
+amxb_bus_ctx_t* __wrap_amxb_be_who_has(const char* object_path) {
+    assert_non_null(object_path);
+    return &mock_amxb_bus_ctx;
 }
 
 // mock functions

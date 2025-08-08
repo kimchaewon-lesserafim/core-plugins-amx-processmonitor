@@ -33,9 +33,9 @@ else
 endif
 
 LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC \
-           -lm -lamxb -lamxc -lamxp -lamxd -lamxo -lsahtrace
+           -lm -lamxb -lamxc -lamxp -lamxd -lamxo -lsahtrace -lamxj -lubus -lubox
 
-CFLAGS += -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500
+CFLAGS += -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500 -D_GNU_SOURCE
 CFLAGS := $(filter-out -Werror,$(CFLAGS))
 
 # targets

@@ -2,14 +2,6 @@
     %persistent object ProcessMonitor {
         on event "dm:object-changed" call pm_changed;
         /**
-         * The duration between the execution of the same test in seconds.
-         * @version 1.0
-         */
-        %persistent uint32 CycleDuration {
-            on action write call pm_write_cycle_duration;
-            default 120;
-        }
-        /**
          * Time (ms) before considering a Plugin Test as failed
          */
         %persistent uint32 TestPluginTimeout {
@@ -154,7 +146,7 @@
              * @version 1.0
              */
             %persistent %read-only string LastFailReason {
-                on action validate call check_enum ["Error_None", "Error_DurationTestFailed", "Error_OccurencesTestFailed"];
+                on action validate call check_enum ["Error_None", "Error_DurationTestFailed", "Error_OccurencesTestFailed", "Error_ProcessTestFailed", "Error_ProcessTestStopped", "Error_ProcessTestInstanceStopped"];
                 default "Error_None";
             }
             /**
@@ -203,6 +195,60 @@
             * @version 1.0
             */
             %protected %persistent uint32 TestInitTimeout = 20;
+            /**
+            * The number of respawn a prpl process faces with procd.
+            * @version 1.1
+            */
+            %persistent %read-only int32 NumProcessRespawn = 0;
+            /**
+            * The number of failures a prpl process faces with procd.
+            * @version 1.1
+            */
+            %persistent %read-only int32 NumProcessFail = 0;
+            /**
+            * The maximum number of times a prpl process crashes/fails.
+            * @version 1.1
+            */
+            %persistent %read-only uint32 MaxNumFailed = 0;
+            /**
+            * The maximum fail duration on prpl process in seconds.
+            * @version 1.1
+            */
+            %persistent %read-only uint32 MaxFailedDuration = 0;
+            /**
+            * Boolean flag represents Enable/Disable on PROCESS Monitoring Events
+            * @version 1.1
+            */
+            %persistent bool ProcessMonitoringEnabled = true;
+            /**
+            * Boolean flag represents Enable/Disable on PROCESS Events Logs
+            * @version 1.1
+            */
+            %persistent bool LogEntryEnabled = true;
+
+            /**
+            * Process Respawn Configuration for the particular test.
+            * @version 1.1
+            */
+            %persistent object ProcessRespawnParams {
+                /**
+                 * The Time(secs) threshold by which reset its operation.
+                 * @version 1.1
+                 */
+                %persistent %read-only int32 Threshold = -1;
+
+                /**
+                 * The Time(secs) which taken to try respawn after process stopped/killed.
+                 * @version 1.1
+                 */
+                %persistent %read-only int32 Timeout = -1;
+
+                /**
+                 * The number of attempts allowed to respawn after stopped/killed within threshold.
+                 * @version 1.1
+                 */
+                %persistent %read-only int32 RetryAttempts = -1;
+            }
         }
     }
 }

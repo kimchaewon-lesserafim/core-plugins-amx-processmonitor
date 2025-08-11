@@ -35,6 +35,9 @@ install: all
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
 	ln -sfr $(DEST)$(BINDIR)/amxrt $(DEST)$(BINDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(DEST)$(INITDIR)/$(COMPONENT)
+	sed -i "s/START=START_ORDER/START=$99/" $(DEST)$(INITDIR)/$(COMPONENT)
+	sed -i "s/STOP=STOP_ORDER/STOP=$00/" $(DEST)$(INITDIR)/$(COMPONENT)
+
 
 package: all
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
